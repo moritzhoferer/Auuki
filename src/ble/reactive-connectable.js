@@ -22,6 +22,8 @@ function ReactiveConnectable(args = {}) {
 
     // state
     let mode = ControlMode.erg;
+    // what a speed/cadence (CSC) device turned out to send: 'cadence', 'speed'
+    let measures = [];
 
     let abortController;
     let signal;
@@ -41,6 +43,7 @@ function ReactiveConnectable(args = {}) {
     }
 
     function onDisconnect() {
+        measures = [];
         xf.dispatch(`${getIdentifier()}:disconnected`);
         xf.dispatch(`${getIdentifier()}:name`, '--');
 
@@ -72,7 +75,24 @@ function ReactiveConnectable(args = {}) {
         xf.dispatch(`${getIdentifier()}:disconnected`);
     }
 
+    // a CSC device can have a crank sensor, a wheel sensor or both: report what it sends
+    function detectMeasures(data) {
+        const seen = [
+            'cumulativeCrankRevolutions' in data ? 'cadence' : '',
+            'cumulativeWheelRevolutions' in data ? 'speed' : '',
+        ].filter(m => m && !measures.includes(m));
+        if(seen.length === 0) return;
+        measures = [...measures, ...seen];
+        xf.dispatch(`${getIdentifier()}:measures`, measures);
+    }
+
     function onData(data) {
+        detectMeasures(data);
+
+        if('wheelRevsPerSecond' in data && models.sources.isSource('speed', identifier)) {
+            xf.dispatch(`speed`, data.wheelRevsPerSecond * models.tyre.circumference());
+        }
+
         if('power' in data && models.sources.isSource('power', identifier)) {
             xf.dispatch(`power`, data.power);
         }

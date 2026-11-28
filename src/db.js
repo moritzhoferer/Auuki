@@ -69,6 +69,7 @@ let db = {
     ftp: models.ftp.default,
     weight: models.weight.default,
     measurement: models.measurement.default,
+    tyre: models.tyre.default,
     volume: models.volume.default,
 
     // UI options
@@ -280,8 +281,9 @@ for(const sensor of sensors) {
         xf.reg(`${source}:connected`,    (_, db) => setSensor(db, sensor.id, {status: 'on', via}));
         xf.reg(`${source}:disconnected`, (_, db) => {
             if(db.sensors[sensor.id].via !== via && db.sensors[sensor.id].status === 'on') return;
-            setSensor(db, sensor.id, {status: 'off', name: '', battery: -1, via: ''});
+            setSensor(db, sensor.id, {status: 'off', name: '', battery: -1, via: '', measures: []});
         });
+        xf.reg(`${source}:measures`, (measures, db) => setSensor(db, sensor.id, {measures}));
         xf.reg(`${source}:name`, (name, db) => {
             if(name && name !== '--') setSensor(db, sensor.id, {name});
         });
@@ -361,6 +363,11 @@ xf.reg('ui:power-target-range-set', (range, db) => {
 xf.reg('ui:weight-set', (weight, db) => {
     db.weight = models.weight.set(weight);
 });
+xf.reg('ui:tyre-set', (tyre, db) => {
+    db.tyre = models.tyre.set(tyre);
+    models.tyre.backup(db.tyre);
+});
+
 xf.reg('ui:measurement-switch', (_, db) => {
     db.measurement = models.measurement.switch(db.measurement);
     models.measurement.backup(db.measurement);
@@ -429,6 +436,7 @@ xf.reg('app:start', async function(_, db) {
     db.powerTolerance = models.powerTolerance.set(models.powerTolerance.restore());
     db.mode = models.mode.set(models.mode.restore());
     db.measurement = models.measurement.set(models.measurement.restore());
+    db.tyre = models.tyre.set(models.tyre.restore());
     db.volume = models.volume.set(models.volume.restore());
 
     db.sources = models.sources.set(models.sources.restore());

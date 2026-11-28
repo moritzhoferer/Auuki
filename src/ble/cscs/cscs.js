@@ -6,7 +6,7 @@ import { expect } from '../../functions.js';
 import { uuids, } from '../web-ble.js';
 import { Service } from '../service.js';
 import { Characteristic } from '../characteristic.js';
-import { cscMeasurement as cscMeasurementParser } from './cycling-speed-cadence-measurement.js';
+import { CSCMeasurement } from './cycling-speed-cadence-measurement.js';
 
 function CSCS(args = {}) {
 
@@ -28,7 +28,8 @@ function CSCS(args = {}) {
     const spec = {
         measurement: {
             uuid: uuids.speedCadenceMeasurement,
-            notify: {callback: onData, parser: cscMeasurementParser},
+            // own parser per connection: it keeps the last revs and times
+            notify: {callback: onData, parser: CSCMeasurement()},
         },
     };
     const service = Service({service: gattService, spec,});

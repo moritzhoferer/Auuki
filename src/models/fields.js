@@ -29,10 +29,10 @@ const fields = [
          if(mps <= 0) return '--';
          return (metric(db) ? mps * 3.6 : mps * 2.23694).toFixed(1);
      },
-     sensors: ['trainer', 'cadence', 'power'], deps: ['speed']},
+     sensors: ['trainer', 'speed', 'cadence', 'power'], deps: ['speed']},
     {key: 'distance',     label: 'Distance',    unit: (db) => metric(db) ? 'km' : 'mi',
      format: (meters, db) => meters > 0 ? (meters / (metric(db) ? 1000 : 1609.34)).toFixed(2) : '--',
-     sensors: ['trainer', 'cadence', 'power']},
+     sensors: ['trainer', 'speed', 'cadence', 'power']},
     {key: 'smo2',         label: 'SmO2',        unit: () => '%',    format: fixed(1),         sensors: ['smo2']},
     {key: 'thb',          label: 'tHb',         unit: () => 'g/dl', format: fixed(2),         sensors: ['smo2']},
     {key: 'coreBodyTemperature', label: 'Core', unit: (db) => metric(db) ? '°C' : '°F',
