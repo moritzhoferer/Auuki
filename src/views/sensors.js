@@ -69,6 +69,7 @@ class SensorList extends UIView {
                     aria-label="${on ? 'Disconnect' : 'Connect'} ${html(sensor.label)}${on ? '' : ' over Bluetooth'}">${on ? 'Disconnect' : 'Connect'}</button>` : '';
             const antBtn = sensor.ant && antOn && (!on || viaAnt) ?
                 `<button class="btn ${on ? 'btn--ghost' : ''}" data-action="sensor:switch" data-param="${sensor.ant}"
+                    ${entry.status === 'connecting' ? 'disabled' : ''}
                     aria-label="${on ? 'Disconnect' : 'Connect'} ${html(sensor.label)} over ANT+">${on ? 'Disconnect' : 'ANT+'}</button>` : '';
             const extra = equals(sensor.id, 'di2') ? this.di2Template() :
                           equals(sensor.id, 'speed') ? this.tyreTemplate() : '';

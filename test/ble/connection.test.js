@@ -180,6 +180,43 @@ describe('Reconnect after a dropout', () => {
         expect(sensor.isReconnecting()).toBe(false);
     });
 
+    test('a late GATT connection releases the old sensor after a manual replacement', async () => {
+        const oldDevice = FakeDi2(FakeCharacteristic(uuids.di2Buttons));
+        const replacement = FakeDi2(FakeCharacteristic(uuids.di2Buttons));
+        replacement.id = 'replacement';
+        navigator.bluetooth = {requestDevice: async () => replacement};
+        const sensor = Connectable({device: oldDevice});
+        await sensor.connect();
+
+        let finish;
+        const connect = oldDevice.gatt.connect;
+        oldDevice.gatt.connect = () => new Promise(resolve => { finish = () => resolve(connect()); });
+        oldDevice.drop();
+        await sensor.connect({requesting: true});
+        finish();
+        await settle();
+
+        expect(oldDevice.gatt.connected).toBe(false);
+        expect(replacement.gatt.connected).toBe(true);
+        expect(sensor.getId()).toBe('replacement');
+    });
+
+    test('a rejected advertisement watch cleans up before the next retry', async () => {
+        jest.useFakeTimers();
+        const device = FakeDi2(FakeCharacteristic(uuids.di2Buttons));
+        device.watchAdvertisements = jest.fn().mockRejectedValueOnce(new Error('busy'))
+            .mockResolvedValue(undefined);
+        navigator.bluetooth = {getDevices: async () => [device]};
+        const sensor = Connectable({device});
+        await sensor.connect();
+        device.drop();
+        await jest.advanceTimersByTimeAsync(0);
+        expect(device.watchAdvertisements.mock.calls[0][0].signal.aborted).toBe(true);
+        expect(jest.getTimerCount()).toBe(1);
+        await jest.advanceTimersByTimeAsync(5000);
+        expect(device.watchAdvertisements).toHaveBeenCalledTimes(2);
+    });
+
     test('connecting by hand stops looking', async () => {
         jest.useFakeTimers();
         const device = FakeDi2(FakeCharacteristic(uuids.di2Buttons));
