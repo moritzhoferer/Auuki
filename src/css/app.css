@@ -485,6 +485,9 @@ sensor-list { display: flex; flex-direction: column; gap: var(--gap); }
     background: var(--surface-2); color: var(--text); font-weight: 600;
 }
 .di2-help .btn:hover { background: var(--border); }
+/* the speed sensor's tyre size, under its label like the Di2 help */
+.tyre-pick { flex-basis: 100%; padding-left: 38px; color: var(--muted); font-size: .85rem; }
+.tyre-pick select { width: auto; color: var(--text); font-size: 1rem; }
 /* 'More sensors' looks like a row: names as its status, a chevron that turns */
 .sensor-more { border-top: 1px solid var(--border); margin-top: calc(var(--gap) * -1); }
 .sensor-more > summary {
@@ -901,7 +904,7 @@ button.editor--td { cursor: pointer; }
 
 @media (max-width: 420px) {
     .sensor-row { gap: 10px; }
-    .di2-help { padding-left: 36px; }
+    .di2-help, .tyre-pick { padding-left: 36px; }
     .ride-bar .segmented--small .btn { padding: 0 8px; }
     target-stepper { gap: 4px; }
 }

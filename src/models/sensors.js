@@ -10,7 +10,11 @@ const sensors = [
     {id: 'trainer',    label: 'Trainer',           icon: 'trainer',    ble: 'ble:controllable',       ant: 'ant:controllable', provides: ['power', 'cadence', 'speed', 'heartRate']},
     {id: 'hrm',        label: 'Heart rate',        icon: 'hrm',        ble: 'ble:heartRateMonitor',   ant: 'ant:hrm',          provides: ['heartRate']},
     {id: 'power',      label: 'Power meter',       icon: 'power',      ble: 'ble:powerMeter',                                  provides: ['power', 'cadence']},
-    {id: 'cadence',    label: 'Speed and cadence', icon: 'cadence',    ble: 'ble:speedCadenceSensor',                          provides: ['cadence']},
+    // cadence and speed sensors share the Bluetooth CSC service; `detect`: they count
+    // for a value only once they send it (sensors[id].measures), so a combo sensor
+    // in either slot provides both
+    {id: 'cadence',    label: 'Cadence sensor',    icon: 'cadence',    ble: 'ble:speedCadenceSensor',                          provides: ['cadence', 'speed'], detect: true},
+    {id: 'speed',      label: 'Speed sensor',      icon: 'wheel',      ble: 'ble:speedSensor',                                 provides: ['speed', 'cadence'], detect: true},
     {id: 'smo2',       label: 'Muscle oxygen',     icon: 'smo2',       ble: 'ble:smo2',                                        provides: ['smo2', 'thb'], more: true},
     {id: 'core',       label: 'Core temperature',  icon: 'core',       ble: 'ble:coreTemp',                                    provides: ['coreBodyTemperature', 'skinTemperature', 'heartRate'], more: true},
     {id: 'controller', label: 'Controller',        icon: 'controller', ble: 'ble:openBikeControl',                             provides: ['virtualGear'], more: true},
@@ -22,10 +26,13 @@ const sensors = [
 // another connected one (db.sources.pick[metric] = sensor id).
 //   power:     a power meter measures at the cranks/pedals, like outdoors
 //   cadence:   a dedicated sensor, then crank revs from a power meter; trainers often estimate it
+//   speed:     a wheel sensor (free rollers, wheel-on trainers). Without one speed and
+//              distance are virtual, from power (sources.virtualState)
 //   heartRate: a strap, then what CORE or the trainer relay
 const sharedMetrics = [
     {metric: 'power',     label: 'Power from',      priority: ['power', 'trainer']},
-    {metric: 'cadence',   label: 'Cadence from',    priority: ['cadence', 'power', 'trainer']},
+    {metric: 'cadence',   label: 'Cadence from',    priority: ['cadence', 'speed', 'power', 'trainer']},
+    {metric: 'speed',     label: 'Speed from',      priority: ['speed', 'cadence']},
     {metric: 'heartRate', label: 'Heart rate from', priority: ['hrm', 'core', 'trainer']},
 ];
 
@@ -34,12 +41,14 @@ function providers(metric, sensorStatus = {}) {
     const shared = sharedMetrics.find(m => m.metric === metric);
     return (shared?.priority ?? [])
         .filter(id => isConnected(sensorStatus, id))
-        .map(sensorById);
+        .map(sensorById)
+        .filter(s => !s.detect || (sensorStatus[s.id]?.measures ?? []).includes(metric));
 }
 
 // {power: 'ble:powerMeter', ...} for every shared metric with a connected provider.
 // Metrics nobody connected provides are left out, so the last source stays and
-// its disconnect still zeroes the value.
+// its disconnect still zeroes the value. virtualState: speed and distance come from
+// a wheel sensor ('speed') or are computed from power ('power').
 function resolveSources(sensorStatus = {}, pick = {}) {
     const result = {};
     for(const {metric} of sharedMetrics) {
@@ -48,6 +57,7 @@ function resolveSources(sensorStatus = {}, pick = {}) {
         const sensor = connected.find(s => s.id === pick[metric]) ?? connected[0];
         result[metric] = sensor.ble;
     }
+    result.virtualState = result.speed ? 'speed' : 'power';
     return result;
 }
 
@@ -61,7 +71,7 @@ function sensorBySource(source = '') {
 }
 
 function emptyStatus() {
-    return Object.fromEntries(sensors.map(s => [s.id, {status: 'off', name: '', battery: -1, via: ''}]));
+    return Object.fromEntries(sensors.map(s => [s.id, {status: 'off', name: '', battery: -1, via: '', measures: []}]));
 }
 
 function isConnected(sensorStatus = {}, id) {

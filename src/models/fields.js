@@ -1,4 +1,4 @@
-import { isConnected } from './sensors.js';
+import { isConnected, providers } from './sensors.js';
 
 //
 // Every value a tile can show, defined once. Tiles and the ride summary read this.
@@ -22,17 +22,17 @@ function speed(db) {
 
 const fields = [
     {key: 'heartRate',    label: 'Heart rate',  unit: () => 'bpm',  format: whole,            sensors: ['hrm', 'core', 'trainer']},
-    {key: 'cadence',      label: 'Cadence',     unit: () => 'rpm',  format: whole,            sensors: ['trainer', 'power', 'cadence']},
+    {key: 'cadence',      label: 'Cadence',     unit: () => 'rpm',  format: whole,            providerMetric: 'cadence'},
     {key: 'speedVirtual', label: 'Speed',       unit: (db) => metric(db) ? 'km/h' : 'mph',
      format: (_, db) => {
          const mps = speed(db) ?? 0;
          if(mps <= 0) return '--';
          return (metric(db) ? mps * 3.6 : mps * 2.23694).toFixed(1);
      },
-     sensors: ['trainer', 'cadence', 'power'], deps: ['speed']},
+     sensors: ['trainer', 'speed', 'cadence', 'power'], deps: ['speed']},
     {key: 'distance',     label: 'Distance',    unit: (db) => metric(db) ? 'km' : 'mi',
      format: (meters, db) => meters > 0 ? (meters / (metric(db) ? 1000 : 1609.34)).toFixed(2) : '--',
-     sensors: ['trainer', 'cadence', 'power']},
+     sensors: ['trainer', 'speed', 'cadence', 'power']},
     {key: 'smo2',         label: 'SmO2',        unit: () => '%',    format: fixed(1),         sensors: ['smo2']},
     {key: 'thb',          label: 'tHb',         unit: () => 'g/dl', format: fixed(2),         sensors: ['smo2']},
     {key: 'coreBodyTemperature', label: 'Core', unit: (db) => metric(db) ? '°C' : '°F',
@@ -57,6 +57,7 @@ function fieldByKey(key) {
 // a field is shown while one of its sensors is connected
 function isAvailable(field, sensorStatus = {}) {
     if(!field) return false;
+    if(field.providerMetric) return providers(field.providerMetric, sensorStatus).length > 0;
     if(field.sensors.length === 0) return true;
     return field.sensors.some(id => isConnected(sensorStatus, id));
 }

@@ -13,6 +13,7 @@ import { zwo } from '../workouts/zwo.js';
 import { fileHandler } from '../file.js';
 import { Model as Cycling } from '../physics.js';
 import { fit } from '../fit/fit.js';
+import { tyreById, defaultTyre, circumference } from './tyres.js';
 
 import { Device, Status, ControlMode, } from '../ble/enums.js';
 import { TimerStatus, EventType, } from '../activity/enums.js';
@@ -465,6 +466,20 @@ class PowerTolerance extends Model {
         const self = this;
         return Number.isInteger(value) && inRange(self.min, self.max, value);
     }
+}
+
+// tyre size of the wheel with the speed sensor, per device
+class Tyre extends Model {
+    postInit(args = {}) {
+        const self = this;
+        self.storage = new args.storage({key: self.prop, fallback: self.defaultValue()});
+        self.state = self.default;
+        xf.sub(`db:${self.prop}`, value => self.state = value);
+    }
+    defaultValue() { return defaultTyre; }
+    defaultIsValid(value) { return exists(tyreById(value)); }
+    // metres
+    circumference() { return circumference(this.state); }
 }
 
 class Measurement extends Model {
@@ -1376,6 +1391,7 @@ const weight = new Weight({prop: 'weight', storage: LocalStorageItem});
 const powerTolerance = new PowerTolerance({prop: 'powerTolerance', storage: LocalStorageItem});
 const volume = new Volume({prop: 'volume', storage: LocalStorageItem});
 const measurement = new Measurement({prop: 'measurement', storage: LocalStorageItem});
+const tyre = new Tyre({prop: 'tyre', storage: LocalStorageItem});
 
 const virtualGear = new VirtualGear({prop: 'virtualGear'});
 
@@ -1424,6 +1440,7 @@ let models = {
     powerTolerance,
     volume,
     measurement,
+    tyre,
 
     workout,
     workouts,

@@ -8,6 +8,7 @@ const Status = {
 const Device = {
     controllable: 'controllable',
     speedCadenceSensor: 'speedCadenceSensor',
+    speedSensor: 'speedSensor',
     powerMeter: 'powerMeter',
     heartRateMonitor: 'heartRateMonitor',
     raceController: 'raceController',

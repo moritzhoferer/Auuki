@@ -1,5 +1,6 @@
 import { xf, equals } from '../functions.js';
 import { UIView, icon, html } from './ui.js';
+import { tyres } from '../models/tyres.js';
 import { sensors, sharedMetrics, providers, isConnected, connectedCount } from '../models/sensors.js';
 
 //
@@ -14,10 +15,12 @@ xf.sub('ui:sensor:ant-driver', () => xf.dispatch('ui:ant:driver:switch'));
 xf.sub('ui:sensor:di2-swap', (value) => xf.dispatch('sources', {di2Swap: value === 'on'}));
 xf.sub('ui:sensor:source', (value) => xf.dispatch('sources:pick', value));
 
-function statusText(entry) {
+function statusText(entry, sensor) {
     if(entry.status === 'connecting') return 'Connecting…';
     if(entry.status !== 'on') return 'Not connected';
     const parts = [entry.name || 'Connected'];
+    // what a cadence/speed sensor turned out to send
+    if(sensor?.detect) parts.push((entry.measures ?? []).join(' + ') || 'waiting for data');
     if(entry.battery >= 0) parts.push(`battery ${entry.battery}%`);
     if(entry.via) parts.push(entry.via);
     return parts.join(' · ');
@@ -49,7 +52,7 @@ class SensorBadges extends UIView {
 customElements.define('sensor-badges', SensorBadges);
 
 class SensorList extends UIView {
-    props() { return ['sensors', 'antDriver', 'sources']; }
+    props() { return ['sensors', 'antDriver', 'sources', 'tyre']; }
     render() {
         const status = this.data.sensors ?? {};
         const antOn = equals(this.data.antDriver, 'on');
@@ -66,12 +69,13 @@ class SensorList extends UIView {
             const antBtn = sensor.ant && antOn && (!on || viaAnt) ?
                 `<button class="btn ${on ? 'btn--ghost' : ''}" data-action="sensor:switch" data-param="${sensor.ant}"
                     aria-label="${on ? 'Disconnect' : 'Connect'} ${html(sensor.label)} over ANT+">${on ? 'Disconnect' : 'ANT+'}</button>` : '';
-            const extra = equals(sensor.id, 'di2') ? this.di2Template() : '';
+            const extra = equals(sensor.id, 'di2') ? this.di2Template() :
+                          equals(sensor.id, 'speed') ? this.tyreTemplate() : '';
             return `<li class="sensor-row${extra ? ' sensor-row--wrap' : ''}" data-status="${entry.status ?? 'off'}">
                 ${icon(sensor.icon, 'sensor-row--icon')}
                 <span class="sensor-row--text">
                     <span class="sensor-row--label">${html(sensor.label)}</span>
-                    <span class="sensor-row--status">${html(statusText(entry))}</span>
+                    <span class="sensor-row--status">${html(statusText(entry, sensor))}</span>
                 </span>
                 <span class="sensor-row--actions">${on && viaAnt ? '' : bleBtn}${antBtn}</span>
                 ${extra}
@@ -114,6 +118,16 @@ class SensorList extends UIView {
                 aria-label="Swap sides: make the ${minus.toLowerCase()} lever +">Swap sides</button>
         </div>`;
     }
+    // speed = wheel revolutions × circumference, looked up from the tyre size
+    tyreTemplate() {
+        const current = this.data.tyre;
+        return `<label class="tyre-pick field field--inline"><span>Tyre size</span>
+            <select name="tyre">
+                ${tyres.map(({group, sizes}) => `<optgroup label="${html(group)}">
+                    ${sizes.map(t => `<option value="${t.id}" ${equals(t.id, current) ? 'selected' : ''}>${html(t.label)}</option>`).join('')}
+                </optgroup>`).join('')}
+            </select></label>`;
+    }
     // when two connected sensors can provide the same value: Auto (the best one) or a pick
     sourcesTemplate(status) {
         const pick = (this.data.sources ?? {}).pick ?? {};
@@ -136,6 +150,7 @@ class SensorList extends UIView {
             if(e.target.classList?.contains('sensor-more')) this.moreOpen = e.target.open;
         }, {...this.signal, capture: true});
         this.addEventListener('change', (e) => {
+            if(e.target.name === 'tyre') xf.dispatch('ui:tyre-set', e.target.value);
             const metric = e.target.dataset?.source;
             if(metric) xf.dispatch('ui:sensor:source', `${metric}=${e.target.value}`);
         }, this.signal);

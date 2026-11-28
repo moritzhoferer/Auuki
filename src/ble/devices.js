@@ -13,6 +13,12 @@ const speedCadenceSensor = ReactiveConnectable({
     filter: webBle.filters.speedCadenceSensor(),
 });
 
+// same Bluetooth service (CSC) as the cadence sensor: a second slot for a wheel sensor
+const speedSensor = ReactiveConnectable({
+    deviceType: Device.speedSensor,
+    filter: webBle.filters.speedCadenceSensor(),
+});
+
 const heartRateMonitor = ReactiveConnectable({
     deviceType: Device.heartRateMonitor,
     filter: webBle.filters.heartRateMonitor(),

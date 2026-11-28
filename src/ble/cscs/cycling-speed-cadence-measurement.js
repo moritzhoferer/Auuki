@@ -26,13 +26,8 @@ const order = [
 ];
 
 
-function CSCMeasurement(args = {}) {
-    const defaults = {
-        wheelCircumference: 2.105, // meters or 700x25
-    };
-
+function CSCMeasurement() {
     const architecture = true;
-    let wheelCircumference = args.wheelCircumference ?? defaults.wheelCircumference;
 
     const cadence = RevsOverTime({
         resolution: 1,
@@ -42,10 +37,18 @@ function CSCMeasurement(args = {}) {
         format:     (x) => Math.round(x * 60),
     });
 
+    // wheel revolutions per second, times the wheel circumference is speed
+    const wheel = RevsOverTime({
+        resolution: 1,
+        maxRevs:    (2**32) * fields.cumulativeWheelRevolutions.resolution,
+        maxTime:    (2**16) * fields.lastWheelEventTime.resolution, // 64 s
+    });
+
     const rateAdjuster = RateAdjuster({
         sensor: 'cscs',
         onDone: function(maxRateCount) {
             cadence.setMaxRateCount(maxRateCount);
+            wheel.setMaxRateCount(maxRateCount);
         }
     });
 
@@ -76,6 +79,13 @@ function CSCMeasurement(args = {}) {
 
                 acc.data[name] = value;
 
+                if(name === 'lastWheelEventTime') {
+                    acc.data['wheelRevsPerSecond'] = wheel.calculate(
+                        acc.data['cumulativeWheelRevolutions'],
+                        acc.data['lastWheelEventTime'],
+                    );
+                }
+
                 if(name === 'lastCrankEventTime') {
                     acc.data['cadence'] = cadence.calculate(
                         acc.data['cumulativeCrankRevolutions'],
@@ -96,10 +106,4 @@ function CSCMeasurement(args = {}) {
     });
 }
 
-const cscMeasurement = CSCMeasurement();
-
-export {
-    CSCMeasurement,
-    cscMeasurement,
-};
-
+export { CSCMeasurement };
