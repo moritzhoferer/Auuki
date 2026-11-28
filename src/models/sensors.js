@@ -7,22 +7,49 @@
 //
 
 const sensors = [
-    {id: 'trainer',    label: 'Trainer',           icon: 'trainer',    ble: 'ble:controllable',       ant: 'ant:controllable', provides: ['power', 'cadence', 'speed']},
+    {id: 'trainer',    label: 'Trainer',           icon: 'trainer',    ble: 'ble:controllable',       ant: 'ant:controllable', provides: ['power', 'cadence', 'speed', 'heartRate']},
     {id: 'hrm',        label: 'Heart rate',        icon: 'hrm',        ble: 'ble:heartRateMonitor',   ant: 'ant:hrm',          provides: ['heartRate']},
     {id: 'power',      label: 'Power meter',       icon: 'power',      ble: 'ble:powerMeter',                                  provides: ['power', 'cadence']},
-    {id: 'cadence',    label: 'Speed and cadence', icon: 'cadence',    ble: 'ble:speedCadenceSensor',                          provides: ['cadence', 'speed']},
+    {id: 'cadence',    label: 'Speed and cadence', icon: 'cadence',    ble: 'ble:speedCadenceSensor',                          provides: ['cadence']},
     {id: 'smo2',       label: 'Muscle oxygen',     icon: 'smo2',       ble: 'ble:smo2',                                        provides: ['smo2', 'thb'], more: true},
-    {id: 'core',       label: 'Core temperature',  icon: 'core',       ble: 'ble:coreTemp',                                    provides: ['coreBodyTemperature', 'skinTemperature'], more: true},
+    {id: 'core',       label: 'Core temperature',  icon: 'core',       ble: 'ble:coreTemp',                                    provides: ['coreBodyTemperature', 'skinTemperature', 'heartRate'], more: true},
     {id: 'controller', label: 'Controller',        icon: 'controller', ble: 'ble:openBikeControl',                             provides: ['virtualGear'], more: true},
     {id: 'di2',        label: 'Di2 buttons',       icon: 'controller', ble: 'ble:di2',                                         provides: [], more: true},
 ];
 
-// data that several sensors can provide: which one is used is db.sources[metric]
+// data that several sensors can provide, and who provides it, best first.
+// The highest connected one is used (db.sources[metric]) unless the rider picked
+// another connected one (db.sources.pick[metric] = sensor id).
+//   power:     a power meter measures at the cranks/pedals, like outdoors
+//   cadence:   a dedicated sensor, then crank revs from a power meter; trainers often estimate it
+//   heartRate: a strap, then what CORE or the trainer relay
 const sharedMetrics = [
-    {metric: 'power',   label: 'Power from'},
-    {metric: 'cadence', label: 'Cadence from'},
-    {metric: 'speed',   label: 'Speed from'},
+    {metric: 'power',     label: 'Power from',      priority: ['power', 'trainer']},
+    {metric: 'cadence',   label: 'Cadence from',    priority: ['cadence', 'power', 'trainer']},
+    {metric: 'heartRate', label: 'Heart rate from', priority: ['hrm', 'core', 'trainer']},
 ];
+
+// the connected providers of a metric, best first
+function providers(metric, sensorStatus = {}) {
+    const shared = sharedMetrics.find(m => m.metric === metric);
+    return (shared?.priority ?? [])
+        .filter(id => isConnected(sensorStatus, id))
+        .map(sensorById);
+}
+
+// {power: 'ble:powerMeter', ...} for every shared metric with a connected provider.
+// Metrics nobody connected provides are left out, so the last source stays and
+// its disconnect still zeroes the value.
+function resolveSources(sensorStatus = {}, pick = {}) {
+    const result = {};
+    for(const {metric} of sharedMetrics) {
+        const connected = providers(metric, sensorStatus);
+        if(connected.length === 0) continue;
+        const sensor = connected.find(s => s.id === pick[metric]) ?? connected[0];
+        result[metric] = sensor.ble;
+    }
+    return result;
+}
 
 function sensorById(id) {
     return sensors.find(s => s.id === id);
@@ -48,6 +75,8 @@ function connectedCount(sensorStatus = {}) {
 export {
     sensors,
     sharedMetrics,
+    providers,
+    resolveSources,
     sensorById,
     sensorBySource,
     emptyStatus,

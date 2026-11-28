@@ -352,7 +352,8 @@ function Hrm() {
     function onData(payload) {
         const data = existance(hr.decode(payload), {});
 
-        if(exists(data.heartRate)) {
+        // named by its Bluetooth source, like the trainer
+        if(exists(data.heartRate) && models.sources.isSource('heartRate', 'ble:heartRateMonitor')) {
             xf.dispatch('heartRate', data.heartRate);
         };
     }

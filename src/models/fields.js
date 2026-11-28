@@ -21,7 +21,7 @@ function speed(db) {
 }
 
 const fields = [
-    {key: 'heartRate',    label: 'Heart rate',  unit: () => 'bpm',  format: whole,            sensors: ['hrm', 'trainer']},
+    {key: 'heartRate',    label: 'Heart rate',  unit: () => 'bpm',  format: whole,            sensors: ['hrm', 'core', 'trainer']},
     {key: 'cadence',      label: 'Cadence',     unit: () => 'rpm',  format: whole,            sensors: ['trainer', 'power', 'cadence']},
     {key: 'speedVirtual', label: 'Speed',       unit: (db) => metric(db) ? 'km/h' : 'mph',
      format: (_, db) => {
