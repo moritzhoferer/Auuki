@@ -50,15 +50,14 @@ function providers(metric, sensorStatus = {}) {
 // its disconnect still zeroes the value. virtualState: speed and distance come from
 // a wheel sensor ('speed') or are computed from power ('power').
 function resolveSources(sensorStatus = {}, pick = {}) {
-    const result = {
-        virtualState: providers('speed', sensorStatus).length > 0 ? 'speed' : 'power',
-    };
+    const result = {};
     for(const {metric} of sharedMetrics) {
         const connected = providers(metric, sensorStatus);
         if(connected.length === 0) continue;
         const sensor = connected.find(s => s.id === pick[metric]) ?? connected[0];
         result[metric] = sensor.ble;
     }
+    result.virtualState = result.speed ? 'speed' : 'power';
     return result;
 }
 

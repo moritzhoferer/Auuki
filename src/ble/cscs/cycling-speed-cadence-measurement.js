@@ -26,13 +26,8 @@ const order = [
 ];
 
 
-function CSCMeasurement(args = {}) {
-    const defaults = {
-        wheelCircumference: 2.105, // meters or 700x25
-    };
-
+function CSCMeasurement() {
     const architecture = true;
-    let wheelCircumference = args.wheelCircumference ?? defaults.wheelCircumference;
 
     const cadence = RevsOverTime({
         resolution: 1,
@@ -111,10 +106,4 @@ function CSCMeasurement(args = {}) {
     });
 }
 
-const cscMeasurement = CSCMeasurement();
-
-export {
-    CSCMeasurement,
-    cscMeasurement,
-};
-
+export { CSCMeasurement };

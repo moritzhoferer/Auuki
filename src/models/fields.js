@@ -1,4 +1,4 @@
-import { isConnected } from './sensors.js';
+import { isConnected, providers } from './sensors.js';
 
 //
 // Every value a tile can show, defined once. Tiles and the ride summary read this.
@@ -22,7 +22,7 @@ function speed(db) {
 
 const fields = [
     {key: 'heartRate',    label: 'Heart rate',  unit: () => 'bpm',  format: whole,            sensors: ['hrm', 'core', 'trainer']},
-    {key: 'cadence',      label: 'Cadence',     unit: () => 'rpm',  format: whole,            sensors: ['trainer', 'power', 'cadence']},
+    {key: 'cadence',      label: 'Cadence',     unit: () => 'rpm',  format: whole,            providerMetric: 'cadence'},
     {key: 'speedVirtual', label: 'Speed',       unit: (db) => metric(db) ? 'km/h' : 'mph',
      format: (_, db) => {
          const mps = speed(db) ?? 0;
@@ -57,6 +57,7 @@ function fieldByKey(key) {
 // a field is shown while one of its sensors is connected
 function isAvailable(field, sensorStatus = {}) {
     if(!field) return false;
+    if(field.providerMetric) return providers(field.providerMetric, sensorStatus).length > 0;
     if(field.sensors.length === 0) return true;
     return field.sensors.some(id => isConnected(sensorStatus, id));
 }

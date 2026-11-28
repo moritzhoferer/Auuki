@@ -440,6 +440,7 @@ xf.reg('app:start', async function(_, db) {
     db.volume = models.volume.set(models.volume.restore());
 
     db.sources = models.sources.set(models.sources.restore());
+    useBestSources(db);
 
     // IndexedDB Schema Version 3
     await idb.start('store', 3, ['session', 'workouts', 'activity']);

@@ -1,3 +1,4 @@
+import { availableFields } from '../../src/models/fields.js';
 import { resolveSources, providers, emptyStatus } from '../../src/models/sensors.js';
 
 function status(...ids) {
@@ -100,4 +101,11 @@ describe('providers', () => {
         expect(providers('power', status('trainer', 'power')).map(s => s.id)).toEqual(['power', 'trainer']);
         expect(providers('speed', status('trainer'))).toEqual([]);
     });
+});
+
+test('cadence tile appears when the speed slot reports crank data', () => {
+    const s = csc(status(), 'speed', 'speed');
+    expect(availableFields(['cadence'], s)).toHaveLength(0);
+    csc(s, 'speed', 'speed', 'cadence');
+    expect(availableFields(['cadence'], s)).toHaveLength(1);
 });
