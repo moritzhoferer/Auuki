@@ -18,14 +18,16 @@ customElements.define('start-greeting', StartGreeting);
 
 // what's missing before the ride can start
 class ReadyCheck extends UIView {
-    props() { return ['sensors', 'mode', 'rideKind']; }
+    props() { return ['sensors', 'rideKind']; }
     render() {
         const status = this.data.sensors ?? {};
         const trainer = isConnected(status, 'trainer');
         const power = trainer || isConnected(status, 'power');
         const notes = [];
         if(!power) notes.push(['warn', 'No trainer or power meter connected. Connect one to record power.']);
-        if(!trainer && !equals(this.data.mode, 'sim')) notes.push(['warn', 'ERG and resistance need a connected trainer.']);
+        if(!trainer) notes.push(['warn', equals(this.data.rideKind, 'free') ?
+            'ERG, resistance and slope need a connected smart trainer. Without one, mode and target are locked during the ride.' :
+            'ERG, resistance and slope need a connected smart trainer.']);
         if(!isConnected(status, 'hrm')) notes.push(['info', 'No heart rate sensor connected.']);
         this.innerHTML = notes.length ? `<ul class="notes">${notes.map(([kind, text]) =>
             `<li class="note note--${kind}">${icon(kind === 'warn' ? 'alert' : 'info')}<span>${html(text)}</span></li>`).join('')}</ul>

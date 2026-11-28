@@ -1,5 +1,6 @@
 import { xf, isArray, equals } from '../../functions.js';
 import { ControlMode } from '../enums.js';
+import { trainerLocked } from '../../models/sensors.js';
 import { toControlMessages as di2Messages } from '../di2/di2.js';
 
 // screens where resume may start the chosen ride (same as auto-start in watch.js)
@@ -25,8 +26,9 @@ function OpenBikeControl() {
         [ControlMode.sim]: ControlMode.erg,
     };
 
-    function pushArrow(actions, seen, direction, {mode, rideKind}) {
+    function pushArrow(actions, seen, direction, {mode, rideKind, sensors}) {
         if(seen[direction]) return;
+        if(trainerLocked(sensors, rideKind)) return;
         seen[direction] = true;
 
         const table = equals(direction, 'up') ? upForMode : downForMode;
@@ -78,6 +80,7 @@ function OpenBikeControl() {
                 continue;
             }
             if(equals(message.action, 'changeMode')) {
+                if(trainerLocked(context.sensors, context.rideKind)) continue;
                 actions.push({event: 'ui:mode-set', data: nextMode[mode] || ControlMode.erg});
             }
         }

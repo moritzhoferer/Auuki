@@ -8,13 +8,25 @@ import {
 } from '../models/profile.js';
 import { availableFields } from '../models/fields.js';
 import { rideLayout } from '../models/layout.js';
+import { trainerLocked } from '../models/sensors.js';
 
 //
 // The ride screen. <ride-grid> places the same parts on the row grid in one
 // column (split view) or two (wide). Free rides hide the workout parts.
 //
 
-xf.sub('db:rideKind', (kind) => { document.body.dataset.rideKind = kind; });
+xf.sub('db:rideKind', (kind) => { document.body.dataset.rideKind = kind; syncTrainerLock(); });
+
+// a free ride without a smart trainer: the mode buttons in the ride bar and the
+// stepper are disabled (and E/R/S and the arrows ignored) until a trainer connects.
+// body[data-trainer-locked] is what keyboard.js and the stepper read.
+let sensorStatus = {};
+function syncTrainerLock() {
+    const locked = trainerLocked(sensorStatus, document.body.dataset.rideKind);
+    document.body.toggleAttribute('data-trainer-locked', locked);
+    for(const $btn of document.querySelectorAll('.ride-bar .segmented .btn')) $btn.disabled = locked;
+}
+xf.sub('db:sensors', (status) => { sensorStatus = status ?? {}; syncTrainerLock(); });
 // started | paused | stopped, for parts of the page that change during a ride
 xf.sub('db:watchStatus', (status) => { document.body.dataset.watch = status; showControls(); });
 
@@ -358,7 +370,7 @@ const intensityMode = {prop: 'intensity', effect: 'intensity', unit: '%', label:
 
 class TargetStepper extends RideView {
     props() {
-        return ['mode', 'powerTarget', 'resistanceTarget', 'slopeTarget', 'intensity', 'rideKind'];
+        return ['mode', 'powerTarget', 'resistanceTarget', 'slopeTarget', 'intensity', 'rideKind', 'sensors'];
     }
     config() {
         this.innerHTML = `<button class="btn btn--icon stepper--dec">${icon('minus')}</button>
@@ -378,9 +390,22 @@ class TargetStepper extends RideView {
         return mode;
     }
     step(direction) {
+        if(trainerLocked(this.data.sensors, this.data.rideKind)) return;
         xf.dispatch(`ui:${this.current().effect}-${direction}`);
     }
     render() {
+        const locked = trainerLocked(this.data.sensors, this.data.rideKind);
+        this.$dec.disabled = locked;
+        this.$inc.disabled = locked;
+        this.toggleAttribute('data-locked', locked);
+        if(locked) {
+            this.$number.textContent = '–';
+            this.$unit.textContent   = '';
+            this.$label.textContent  = 'No trainer';
+            this.$dec.setAttribute('aria-label', 'Connect a smart trainer to set a target');
+            this.$inc.setAttribute('aria-label', 'Connect a smart trainer to set a target');
+            return;
+        }
         const mode = this.current();
         this.$number.textContent = mode.format(this.data[mode.prop] ?? 0);
         this.$unit.textContent   = mode.unit;
