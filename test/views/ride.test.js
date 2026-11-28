@@ -156,7 +156,7 @@ describe('<target-stepper>', () => {
     });
 
     test('free ride ERG and other modes keep their own target', async () => {
-        setDb({mode: 'erg', rideKind: 'free', powerTarget: 200}); await frame();
+        setDb({mode: 'erg', rideKind: 'free', powerTarget: 200, sensors: {trainer: {status: 'on'}}}); await frame();
         expect($('.stepper--label').textContent).toBe('Target');
         expect($('.stepper--number').textContent).toBe('200');
         $('.stepper--inc').click();
@@ -165,6 +165,37 @@ describe('<target-stepper>', () => {
         expect($('.stepper--label').textContent).toBe('Slope');
         $('.stepper--inc').click();
         expect(events).toEqual(['ui:power-target-inc', 'ui:slope-target-inc']);
+    });
+
+    test('a free ride without a trainer locks the stepper until one connects', async () => {
+        setDb({mode: 'sim', rideKind: 'free', slopeTarget: 2, sensors: {}}); await frame();
+        expect($('.stepper--label').textContent).toBe('No trainer');
+        expect($('.stepper--inc').disabled).toBe(true);
+        $('.stepper--inc').click();
+        expect(events).toEqual([]);
+
+        setDb({sensors: {trainer: {status: 'on'}}}); await frame();
+        expect($('.stepper--label').textContent).toBe('Slope');
+        expect($('.stepper--inc').disabled).toBe(false);
+    });
+});
+
+describe('trainer lock in the ride bar', () => {
+    test('mode buttons are disabled in a free ride without a trainer', () => {
+        document.body.innerHTML = `<footer class="ride-bar"><div class="segmented">
+            <button class="btn">ERG</button><button class="btn">SLOPE</button></div></footer>`;
+        const $btns = [...document.querySelectorAll('.ride-bar .btn')];
+
+        setDb({rideKind: 'free', sensors: {}});
+        expect($btns.every(b => b.disabled)).toBe(true);
+        expect(document.body.hasAttribute('data-trainer-locked')).toBe(true);
+
+        setDb({sensors: {trainer: {status: 'on'}}});
+        expect($btns.some(b => b.disabled)).toBe(false);
+
+        setDb({rideKind: 'workout', sensors: {}});
+        expect($btns.some(b => b.disabled)).toBe(false);
+        expect(document.body.hasAttribute('data-trainer-locked')).toBe(false);
     });
 });
 

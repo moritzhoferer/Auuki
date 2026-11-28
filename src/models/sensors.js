@@ -78,6 +78,12 @@ function isConnected(sensorStatus = {}, id) {
     return sensorStatus[id]?.status === 'on';
 }
 
+// a free ride without a smart trainer has nothing to steer: mode and target are locked.
+// Workouts keep them, the intensity still scales the targets you ride by feel.
+function trainerLocked(sensorStatus = {}, rideKind = '') {
+    return rideKind === 'free' && !isConnected(sensorStatus, 'trainer');
+}
+
 function connectedCount(sensorStatus = {}) {
     return sensors.filter(s => isConnected(sensorStatus, s.id)).length;
 }
@@ -91,5 +97,6 @@ export {
     sensorBySource,
     emptyStatus,
     isConnected,
+    trainerLocked,
     connectedCount,
 };

@@ -7,6 +7,7 @@ import { openBikeControl } from '../../src/ble/obc/controls.js';
 
 const pressed = (action) => ({action, state: 'pressed'});
 const released = (action) => ({action, state: 'released'});
+const trainerOn = {trainer: {status: 'on'}};
 
 function eventsFor(messages, context) {
     return openBikeControl.controlsFor(messages, context).map((action) => {
@@ -41,8 +42,15 @@ describe('controlsFor arrows', () => {
         ['workout', 'resistance', 'resistance-target'],
     ])('%s arrows in %s adjust %s', (rideKind, mode, target) => {
         expect(eventsFor([pressed('increaseDifficulty'), pressed('shiftUp'),
-            pressed('decreaseDifficulty'), pressed('shiftDown')], {rideKind, mode}))
+            pressed('decreaseDifficulty'), pressed('shiftDown')], {rideKind, mode, sensors: trainerOn}))
             .toEqual([`ui:${target}-inc`, `ui:${target}-dec`]);
+    });
+
+    test('a free ride without a trainer ignores the arrows and the mode button', () => {
+        const press = [pressed('shiftUp'), pressed('decreaseDifficulty'), pressed('changeMode')];
+        expect(eventsFor(press, {rideKind: 'free', mode: 'sim', sensors: {}})).toEqual([]);
+        expect(eventsFor(press, {rideKind: 'workout', mode: 'sim', sensors: {}}))
+            .toEqual(['ui:slope-target-inc', 'ui:slope-target-dec', 'ui:mode-set:erg']);
     });
 
     test('a shift and the same difficulty arrow are one notch', () => {

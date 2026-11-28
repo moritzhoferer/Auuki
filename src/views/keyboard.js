@@ -65,6 +65,11 @@ function Keyboard() {
 }
 
 
+// a free ride without a smart trainer: nothing to steer (see views/ride.js)
+function trainerLocked() {
+    return document.body.hasAttribute('data-trainer-locked');
+}
+
 function KeyboardControls() {
     let mode = ControlMode.erg;
     xf.sub('db:mode', x => mode = x);
@@ -74,6 +79,7 @@ function KeyboardControls() {
 
     // Modes Inc/Dec
     xf.sub('key:up', e => {
+        if(trainerLocked()) return;
         if(mode === ControlMode.erg) {
             // a workout in ERG: the arrows scale the workout (intensity), like the stepper
             xf.dispatch(document.body.dataset.rideKind === 'workout' ? 'ui:intensity-inc' : 'ui:power-target-inc');
@@ -86,6 +92,7 @@ function KeyboardControls() {
         }
     });
     xf.sub('key:down', e => {
+        if(trainerLocked()) return;
         if(mode === ControlMode.erg) {
             // a workout in ERG: the arrows scale the workout (intensity), like the stepper
             xf.dispatch(document.body.dataset.rideKind === 'workout' ? 'ui:intensity-dec' : 'ui:power-target-dec');
@@ -100,12 +107,15 @@ function KeyboardControls() {
 
     // Modes
     xf.sub('key:e', e => {
+        if(trainerLocked()) return;
         xf.dispatch('ui:mode-set', ControlMode.erg);
     });
     xf.sub('key:r', e => {
+        if(trainerLocked()) return;
         xf.dispatch('ui:mode-set', ControlMode.resistance);
     });
     xf.sub('key:s', e => {
+        if(trainerLocked()) return;
         xf.dispatch('ui:mode-set', ControlMode.sim);
     });
 
