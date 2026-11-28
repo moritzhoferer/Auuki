@@ -1,6 +1,6 @@
 import { xf, equals } from '../functions.js';
 import { UIView, icon, html } from './ui.js';
-import { sensors, sharedMetrics, sensorBySource, isConnected, connectedCount } from '../models/sensors.js';
+import { sensors, sharedMetrics, providers, isConnected, connectedCount } from '../models/sensors.js';
 
 //
 // <sensor-badges>  compact status icons, opens the sensors sheet
@@ -12,10 +12,7 @@ xf.sub('ui:sensor:switch', (source) => xf.dispatch(`ui:${source}:switch`));
 xf.sub('ui:sensor:ant-driver', () => xf.dispatch('ui:ant:driver:switch'));
 // Di2: which lever is + (harder / next interval) depends on the E-TUBE setup
 xf.sub('ui:sensor:di2-swap', (value) => xf.dispatch('sources', {di2Swap: value === 'on'}));
-xf.sub('ui:sensor:source', (value) => {
-    const [metric, source] = value.split('=');
-    xf.dispatch('sources', {[metric]: source});
-});
+xf.sub('ui:sensor:source', (value) => xf.dispatch('sources:pick', value));
 
 function statusText(entry) {
     if(entry.status === 'connecting') return 'Connecting…';
@@ -117,16 +114,17 @@ class SensorList extends UIView {
                 aria-label="Swap sides: make the ${minus.toLowerCase()} lever +">Swap sides</button>
         </div>`;
     }
-    // when two connected sensors can provide the same value, let the rider pick
+    // when two connected sensors can provide the same value: Auto (the best one) or a pick
     sourcesTemplate(status) {
-        const sources = this.data.sources ?? {};
+        const pick = (this.data.sources ?? {}).pick ?? {};
         const choices = sharedMetrics.map(({metric, label}) => {
-            const providers = sensors.filter(s => s.provides.includes(metric) && isConnected(status, s.id));
-            if(providers.length < 2) return '';
-            const current = sensorBySource(sources[metric])?.id;
+            const connected = providers(metric, status);
+            if(connected.length < 2) return '';
+            const current = pick[metric] ?? 'auto';
             return `<label class="field field--inline"><span>${html(label)}</span>
                 <select data-source="${metric}">
-                    ${providers.map(p => `<option value="${p.ble}" ${equals(p.id, current) ? 'selected' : ''}>${html(p.label)}</option>`).join('')}
+                    <option value="auto" ${equals(current, 'auto') ? 'selected' : ''}>Auto (${html(connected[0].label)})</option>
+                    ${connected.map(p => `<option value="${p.id}" ${equals(p.id, current) ? 'selected' : ''}>${html(p.label)}</option>`).join('')}
                 </select></label>`;
         }).join('');
         return choices ? `<div class="sensor-sources">${choices}</div>` : '';

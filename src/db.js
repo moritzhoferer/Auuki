@@ -5,7 +5,7 @@ import { idb } from './storage/idb.js';
 import { ControlMode, } from './ble/enums.js';
 import { TimerStatus, } from './activity/enums.js';
 import { rangeStatus, hasRange, TimeInRange, } from './models/range.js';
-import { sensors, emptyStatus, } from './models/sensors.js';
+import { sensors, emptyStatus, resolveSources, } from './models/sensors.js';
 
 const timeInRange = TimeInRange();
 
@@ -256,7 +256,23 @@ xf.reg('ui:notice', (notice, db) => {
 // Sensors: one status entry per sensor type, from the BLE and ANT+ device events
 function setSensor(db, id, changes) {
     db.sensors = {...db.sensors, [id]: {...db.sensors[id], ...changes}};
+    useBestSources(db);
 }
+// power, cadence and heart rate come from the best connected sensor (models/sensors.js)
+function useBestSources(db, pick = db.sources.pick ?? {}) {
+    const best = resolveSources(db.sensors, pick);
+    const changed = Object.entries(best).some(([metric, source]) => db.sources[metric] !== source);
+    if(!changed && pick === db.sources.pick) return;
+    db.sources = models.sources.set(db.sources, {...best, pick});
+    models.sources.backup(db.sources);
+}
+// 'power=trainer' pins the trainer while it is connected, 'power=auto' follows the priority
+xf.reg('sources:pick', (value, db) => {
+    const [metric, id] = value.split('=');
+    const pick = {...(db.sources.pick ?? {})};
+    if(id === 'auto') delete pick[metric]; else pick[metric] = id;
+    useBestSources(db, pick);
+});
 for(const sensor of sensors) {
     for(const source of [sensor.ble, sensor.ant].filter(Boolean)) {
         const via = source.startsWith('ant') ? 'ANT+' : 'Bluetooth';

@@ -190,6 +190,9 @@ class Sources extends Model {
             coreBodyTemperature: 'ble:coreTemp',
             skinTemperature:     'ble:coreTemp',
 
+            // sensor id the rider picked per shared metric, overrides the priority
+            pick:         {},
+
             // settings
             virtualState: 'power',
             autoPause:    true,
