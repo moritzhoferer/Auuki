@@ -126,8 +126,16 @@ function uploadRow(ride, rider, service) {
             aria-label="Upload this ride to ${label}">${failed ? 'Retry' : 'Upload'}</button>`});
 }
 
+// stored in metres; shown in the rider's units, like the live distance tile
+function distance(meters, measurement) {
+    if(!meters) return '--';
+    return equals(measurement, 'imperial')
+        ? `${(meters / 1609.34).toFixed(1)} mi`
+        : `${(meters / 1000).toFixed(1)} km`;
+}
+
 class RideSummary extends UIView {
-    props() { return ['ride', 'rider']; }
+    props() { return ['ride', 'rider', 'measurement']; }
     render() {
         const ride = this.data.ride;
         if(!ride) {
@@ -138,8 +146,8 @@ class RideSummary extends UIView {
             ['Time',       ride.duration ? duration(ride.duration) : '--'],
             ['Avg power',  ride.power ? `${ride.power} W` : '--'],
             ['Avg HR',     ride.heartRate ? `${ride.heartRate} bpm` : '--'],
-            ['Cadence',    ride.cadence ? `${ride.cadence} rpm` : '--'],
-            ['Distance',   ride.distance ? `${(ride.distance / 1000).toFixed(1)} km` : '--'],
+            ['Avg cadence', ride.cadence ? `${ride.cadence} rpm` : '--'],
+            ['Distance',   distance(ride.distance, this.data.measurement)],
             ['Energy',     ride.kcal ? `${ride.kcal} kcal` : '--'],
         ];
         this.innerHTML = `<h2 class="summary--name">${html(ride.name)}</h2>
