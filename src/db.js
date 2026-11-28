@@ -277,11 +277,13 @@ xf.reg('sources:pick', (value, db) => {
 for(const sensor of sensors) {
     for(const source of [sensor.ble, sensor.ant].filter(Boolean)) {
         const via = source.startsWith('ant') ? 'ANT+' : 'Bluetooth';
-        xf.reg(`${source}:connecting`,   (_, db) => setSensor(db, sensor.id, {status: 'connecting', via}));
-        xf.reg(`${source}:connected`,    (_, db) => setSensor(db, sensor.id, {status: 'on', via}));
+        xf.reg(`${source}:connecting`,   (_, db) => setSensor(db, sensor.id, {status: 'connecting', via, reconnecting: false}));
+        // looking again after a dropout, until it is back or the rider connects by hand
+        xf.reg(`${source}:reconnecting`, (_, db) => setSensor(db, sensor.id, {status: 'connecting', via, reconnecting: true}));
+        xf.reg(`${source}:connected`,    (_, db) => setSensor(db, sensor.id, {status: 'on', via, reconnecting: false}));
         xf.reg(`${source}:disconnected`, (_, db) => {
             if(db.sensors[sensor.id].via !== via && db.sensors[sensor.id].status === 'on') return;
-            setSensor(db, sensor.id, {status: 'off', name: '', battery: -1, via: '', measures: []});
+            setSensor(db, sensor.id, {status: 'off', name: '', battery: -1, via: '', measures: [], reconnecting: false});
         });
         xf.reg(`${source}:measures`, (measures, db) => setSensor(db, sensor.id, {measures}));
         xf.reg(`${source}:name`, (name, db) => {

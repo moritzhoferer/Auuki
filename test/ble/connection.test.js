@@ -119,3 +119,87 @@ describe('Di2 connection', () => {
         expect(onDisconnect).toHaveBeenCalledTimes(2);
     });
 });
+
+// a sensor that went to sleep: the next `misses` connects fail until it wakes up
+function Sleepy(device, misses) {
+    const connect = device.gatt.connect;
+    device.gatt.connect = async () => {
+        if(misses > 0) { misses -= 1; throw new Error('NetworkError: device unreachable'); }
+        return connect();
+    };
+    return device;
+}
+
+describe('Reconnect after a dropout', () => {
+    afterEach(() => {
+        jest.useRealTimers();
+        delete navigator.bluetooth;
+    });
+
+    test('keeps looking until a sleeping sensor is back', async () => {
+        jest.useFakeTimers();
+        const device = FakeDi2(FakeCharacteristic(uuids.di2Buttons));
+        const onConnected = jest.fn();
+        const onConnectFail = jest.fn();
+        const onReconnecting = jest.fn();
+        const sensor = Connectable({device, onConnected, onConnectFail, onReconnecting, reconnectDelay: 5000});
+
+        await sensor.connect();
+        Sleepy(device, 3);
+        device.drop();
+        await jest.advanceTimersByTimeAsync(0);
+        expect(sensor.isReconnecting()).toBe(true);
+        expect(sensor.isConnected()).toBe(false);
+
+        await jest.advanceTimersByTimeAsync(3 * 5000);
+        expect(onReconnecting).toHaveBeenCalledTimes(4);
+        expect(onConnectFail).not.toHaveBeenCalled();
+        expect(onConnected).toHaveBeenCalledTimes(2);
+        expect(sensor.isConnected()).toBe(true);
+        expect(sensor.isReconnecting()).toBe(false);
+    });
+
+    test('a watch that times out is started again', async () => {
+        jest.useFakeTimers();
+        const device = FakeDi2(FakeCharacteristic(uuids.di2Buttons));
+        device.watchAdvertisements = jest.fn(async () => {});
+        navigator.bluetooth = {getDevices: async () => [device]};
+        const onConnected = jest.fn();
+        const sensor = Connectable({device, onConnected, reconnectDelay: 5000});
+
+        await sensor.connect();
+        device.drop();
+        await jest.advanceTimersByTimeAsync(60 * 1000 + 5000);  // first watch times out
+        expect(device.watchAdvertisements).toHaveBeenCalledTimes(2);
+
+        const e = new Event('advertisementreceived');
+        Object.defineProperty(e, 'device', {value: device});
+        device.dispatchEvent(e);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(onConnected).toHaveBeenCalledTimes(2);
+        expect(sensor.isReconnecting()).toBe(false);
+    });
+
+    test('connecting by hand stops looking', async () => {
+        jest.useFakeTimers();
+        const device = FakeDi2(FakeCharacteristic(uuids.di2Buttons));
+        navigator.bluetooth = {requestDevice: jest.fn(async () => { throw new Error('NotFoundError: cancelled'); })};
+        const onConnectFail = jest.fn();
+        const sensor = Connectable({device, onConnectFail, reconnectDelay: 5000});
+
+        await sensor.connect();
+        Sleepy(device, 99);
+        const connect = jest.spyOn(device.gatt, 'connect');
+        device.drop();
+        await jest.advanceTimersByTimeAsync(0);
+        expect(sensor.isReconnecting()).toBe(true);
+
+        await sensor.connect({requesting: true});   // the rider cancels the chooser
+        expect(sensor.isReconnecting()).toBe(false);
+        expect(onConnectFail).toHaveBeenCalledTimes(1);
+
+        const tries = connect.mock.calls.length;
+        await jest.advanceTimersByTimeAsync(60 * 1000);
+        expect(connect.mock.calls.length).toBe(tries);
+    });
+});
