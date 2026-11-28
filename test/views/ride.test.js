@@ -167,6 +167,13 @@ describe('<target-stepper>', () => {
         expect(events).toEqual(['ui:power-target-inc', 'ui:slope-target-inc']);
     });
 
+    test('a free ride ignores a step immediately after trainer disconnect', async () => {
+        setDb({mode: 'erg', rideKind: 'free', sensors: {trainer: {status: 'on'}}}); await frame();
+        setDb({sensors: {trainer: {status: 'off'}}});
+        $('.stepper--inc').click();
+        expect(events).toEqual([]);
+    });
+
     test('a free ride without a trainer locks the stepper until one connects', async () => {
         setDb({mode: 'sim', rideKind: 'free', slopeTarget: 2, sensors: {}}); await frame();
         expect($('.stepper--label').textContent).toBe('No trainer');

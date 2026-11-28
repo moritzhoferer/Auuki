@@ -390,6 +390,7 @@ class TargetStepper extends RideView {
         return mode;
     }
     step(direction) {
+        if(trainerLocked(this.data.sensors, this.data.rideKind)) return;
         xf.dispatch(`ui:${this.current().effect}-${direction}`);
     }
     render() {
