@@ -16,7 +16,7 @@ xf.sub('ui:sensor:di2-swap', (value) => xf.dispatch('sources', {di2Swap: value =
 xf.sub('ui:sensor:source', (value) => xf.dispatch('sources:pick', value));
 
 function statusText(entry, sensor) {
-    if(entry.status === 'connecting') return 'Connecting…';
+    if(entry.status === 'connecting') return entry.reconnecting ? 'Reconnecting…' : 'Connecting…';
     if(entry.status !== 'on') return 'Not connected';
     const parts = [entry.name || 'Connected'];
     // what a cadence/speed sensor turned out to send
@@ -60,7 +60,8 @@ class SensorList extends UIView {
         const row = (sensor) => {
             const entry = status[sensor.id] ?? {};
             const on = entry.status === 'on';
-            const busy = entry.status === 'connecting';
+            // while a dropped sensor is looked for, Connect stays usable to pick one by hand
+            const busy = entry.status === 'connecting' && !entry.reconnecting;
             const viaAnt = equals(entry.via, 'ANT+');
             const bleBtn = (on && !viaAnt) || !on ?
                 `<button class="btn ${on ? 'btn--ghost' : ''}" data-action="sensor:switch" data-param="${sensor.ble}"
@@ -68,6 +69,7 @@ class SensorList extends UIView {
                     aria-label="${on ? 'Disconnect' : 'Connect'} ${html(sensor.label)}${on ? '' : ' over Bluetooth'}">${on ? 'Disconnect' : 'Connect'}</button>` : '';
             const antBtn = sensor.ant && antOn && (!on || viaAnt) ?
                 `<button class="btn ${on ? 'btn--ghost' : ''}" data-action="sensor:switch" data-param="${sensor.ant}"
+                    ${entry.status === 'connecting' ? 'disabled' : ''}
                     aria-label="${on ? 'Disconnect' : 'Connect'} ${html(sensor.label)} over ANT+">${on ? 'Disconnect' : 'ANT+'}</button>` : '';
             const extra = equals(sensor.id, 'di2') ? this.di2Template() :
                           equals(sensor.id, 'speed') ? this.tyreTemplate() : '';

@@ -14,6 +14,7 @@ function ReactiveConnectable(args = {}) {
         filter,
         onData,
         onConnecting,
+        onReconnecting,
         onConnected,
         onDisconnect,
         onConnectFail,
@@ -35,6 +36,10 @@ function ReactiveConnectable(args = {}) {
 
     function onConnecting() {
         xf.dispatch(`${getIdentifier()}:connecting`);
+    }
+
+    function onReconnecting() {
+        xf.dispatch(`${getIdentifier()}:reconnecting`);
     }
 
     function onConnected() {

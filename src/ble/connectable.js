@@ -89,6 +89,11 @@ function Connectable(args = {}) {
         args.onConnecting ?? ((x) => x),
         defaultOnConnecting
     );
+    // looking again for a device that dropped (asleep, out of range)
+    const onReconnecting = compose2(
+        args.onReconnecting ?? args.onConnecting ?? ((x) => x),
+        defaultOnConnecting
+    );
     const onConnected  = compose2(
         args.onConnected ?? ((x) => x),
         defaultOnConnected
@@ -178,11 +183,8 @@ function Connectable(args = {}) {
     // }
     let _device = args.device;
 
-    // BluetoothRemoteGATTServer{
-    //     device: BluetoothDevice,
-    //     connected: Bool
-    // }
-    let _server;
+    // The attempt that owns the GATT link may change while connect() is pending.
+    let activeGattDevice;
 
     // [BluetoothRemoteGATTService{
     //     device: BluetoothDevice,
@@ -200,8 +202,16 @@ function Connectable(args = {}) {
     let _autoReconnect = true;
     let _deviceType = Device.generic;
 
+    // after a dropout: keep looking for the device until it is back or the
+    // rider connects by hand. A sensor that sleeps while the wheel stands still
+    // can take longer than one watch (60 s) to wake up.
+    let _reconnecting = false;
+    let _retryId;
+    // every connect() is an attempt, a newer one makes the older one stale
+    let _attempt = 0;
+    const reconnectDelay = args.reconnectDelay ?? 5000; // ms between attempts
+
     let abortController;
-    let signal;
 
     // end private state
 
@@ -284,11 +294,14 @@ function Connectable(args = {}) {
     //   recover devices that have droped.
     //
     async function connect(args = {}) {
-        if(equals(getStatus(), Status.connecting) ||
-           equals(getStatus(), Status.connected)) return;
-
         const requesting = args.requesting ?? false;
         const watching = args.watching ?? false;
+
+        // connecting by hand while a dropped device is looked for: stop looking
+        if(requesting && _reconnecting) stopReconnecting();
+
+        if(equals(getStatus(), Status.connecting) ||
+           equals(getStatus(), Status.connected)) return;
 
         // guard
         // stop execution on missuse and notify the developer
@@ -309,22 +322,36 @@ function Connectable(args = {}) {
         }
         // end guard
 
+        const attempt = ++_attempt;
+        let reached = false;
+
         abortController = new AbortController();
-        signal = { signal: abortController.signal };
+        const signal = { signal: abortController.signal };
 
         _status = Status.connecting;
-        onConnecting();
+        _reconnecting ? onReconnecting() : onConnecting();
 
         try {
-            if(watching) {
-                _device = await watch(_device.id);
+            let device = _device;
+            if(watching) device = await watch(device.id, signal.signal);
+            if(requesting) device = await request();
+            if(attempt !== _attempt) return;
+            _device = device;
+            activeGattDevice = device;
+
+            const server = await device.gatt.connect();
+            if(attempt !== _attempt) {
+                // A newer chooser may already be using this same GATT link.
+                if(activeGattDevice !== device && device.gatt.connected) device.gatt.disconnect();
+                return;
             }
-            if(requesting) {
-                _device = await request();
+            reached = true;
+            if(_reconnecting) {
+                _reconnecting = false;
+                onConnecting();
             }
-            _server              = await _device.gatt.connect();
             print.log(`ble: gatt: connected: to: ${getName()} 'setting up ...'`);
-            _primaryServicesList = await _server.getPrimaryServices();
+            _primaryServicesList = await server.getPrimaryServices();
             _primaryServices     = gattListToObject(_primaryServicesList);
             _connected           = true;
             _autoReconnect       = true;
@@ -335,7 +362,8 @@ function Connectable(args = {}) {
             print.log(`ble: gatt: services: of: ${getName()}`);
             printServices();
 
-            let resSetup = await setup();
+            await setup();
+            if(attempt !== _attempt) return;
 
             // connected but without a notification the device needs (Di2 buttons):
             // report a failed connection instead of a sensor that silently does nothing
@@ -346,19 +374,46 @@ function Connectable(args = {}) {
 
             // calling the connected callback last, because only at that point
             // the device is usable.
+            _reconnecting = false;
             onConnected();
 
         } catch(e) {
+            // a newer attempt (the rider connecting by hand) took over
+            if(attempt !== _attempt) return;
             _connected = false;
             _status = Status.disconnected;
             // a half set up device: no automatic reconnect, drop listeners, free the link
             _autoReconnect = false;
             abortController.abort();
+            activeGattDevice = undefined;
             releaseServices();
             try { _device?.gatt?.connected && _device.gatt.disconnect(); } catch(_) {}
+
+            // a dropped device that is still out of reach: look again
+            if(_reconnecting && !reached && !e?.permanent && e?.name !== 'SecurityError' && e?.name !== 'NotAllowedError') {
+                _retryId = setTimeout(reconnect, reconnectDelay);
+                return;
+            }
+            _reconnecting = false;
             onConnectFail(e);
             console.warn(e);
         }
+    }
+
+    function reconnect() {
+        connect({watching: watchAdvertisementsSupported(), requesting: false});
+    }
+
+    function stopReconnecting() {
+        _reconnecting = false;
+        clearTimeout(_retryId);
+        activeGattDevice = undefined;
+        abortController?.abort();
+        _status = Status.disconnected;
+    }
+
+    function isReconnecting() {
+        return _reconnecting;
     }
 
     // forget the notification listeners of the last connection, the link is gone
@@ -378,47 +433,33 @@ function Connectable(args = {}) {
     }
 
     // Int -> GATTDevice?
-    async function watch(deviceId) {
+    async function watch(deviceId, attemptSignal) {
         print.log(`ble: watching: advertisements: for: ${deviceId}`);
 
         const devices = await navigator.bluetooth.getDevices();
+        if(attemptSignal?.aborted) throw new Error('ble: watch: stopped');
         const device = devices.find(device => device.id === deviceId);
-
-        let resolve;
-        let reject;
-        const maybeDevice = new Promise(function(res, rej) {
-            resolve = res;
-            reject = rej;
-        });
-
-        const timeout = 1 * 60 * 1000; // 60s
-        const timeoutId = setTimeout(function() {
-            print.log(`ble: watch: timeout:`);
-            abortController.abort();
-            reject();
-        }, timeout);
-
-        const abortController = new AbortController();
-        device.addEventListener(
-            'advertisementreceived',
-            onAdvertisementReceived,
-            {
-                signal: abortController.signal,
-                once: true,
-            }
-        );
-
-        async function onAdvertisementReceived(e) {
-            abortController.abort();
-            clearTimeout(timeoutId);
-
-            print.log(`ble: watch: advertisement: received:`);
-            resolve(e.device);
+        if(!exists(device)) {
+            // the browser forgot the device: only the chooser can find it again
+            const e = new Error(`ble: watch: unknown device: ${deviceId}`);
+            e.permanent = true;
+            throw e;
         }
 
-        await device.watchAdvertisements({signal: abortController.signal});
-
-        return maybeDevice;
+        const controller = new AbortController();
+        let timeoutId;
+        try {
+            return await new Promise((resolve, reject) => {
+                const options = {signal: controller.signal, once: true};
+                attemptSignal?.addEventListener('abort', () => reject(new Error('ble: watch: stopped')), options);
+                device.addEventListener('advertisementreceived', e => resolve(e.device), options);
+                timeoutId = setTimeout(() => reject(new Error('ble: watch: timeout')), 60000);
+                device.watchAdvertisements({signal: controller.signal}).catch(reject);
+            });
+        } finally {
+            clearTimeout(timeoutId);
+            controller.abort();
+        }
     }
 
     async function disconnect() {
@@ -436,6 +477,7 @@ function Connectable(args = {}) {
             await services[key].stop();
         }
 
+        activeGattDevice = undefined;
         _connected = false;
         _status = Status.disconnected;
         _autoReconnect = false;
@@ -449,6 +491,7 @@ function Connectable(args = {}) {
     // the link dropped (out of range, battery): one cleanup for flags and listeners,
     // connect() sets them up fresh when the device is back
     function _onDisconnect() {
+        activeGattDevice = undefined;
         _connected = false;
         _status = Status.disconnected;
         abortController?.abort();  // this listener: connect() adds a new one
@@ -460,16 +503,16 @@ function Connectable(args = {}) {
     async function onDropout() {
         print.warn(`ble: dropout: ${_device.name}`);
 
-        if(watchAdvertisementsSupported()) {
-            connect({watching: true, requesting: false});
-        } else {
+        if(!watchAdvertisementsSupported()) {
             print.log(`:connectable 'watchAdvertisements not supported falling back to device.connect ${_device.name}'`);
-            connect({watching: false, requesting: false});
         }
+        _reconnecting = true;
+        reconnect();
     }
 
     function watchAdvertisementsSupported() {
-        return exists(_device.watchAdvertisements);
+        return typeof _device.watchAdvertisements === 'function' &&
+            typeof navigator.bluetooth?.getDevices === 'function';
     }
 
     // check what services got collected from the device
@@ -707,6 +750,7 @@ function Connectable(args = {}) {
         getSignature,
         getStatus,
         isConnected,
+        isReconnecting,
         isReady,
         setReady,
         services,
