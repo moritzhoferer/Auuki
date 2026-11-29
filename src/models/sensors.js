@@ -14,7 +14,7 @@ const sensors = [
     // for a value only once they send it (sensors[id].measures), so a combo sensor
     // in either slot provides both
     {id: 'cadence',    label: 'Cadence sensor',    icon: 'cadence',    ble: 'ble:speedCadenceSensor',                          provides: ['cadence', 'speed'], detect: true},
-    {id: 'speed',      label: 'Speed sensor',      icon: 'wheel',      ble: 'ble:speedSensor',                                 provides: ['speed', 'cadence'], detect: true},
+    {id: 'speed',      label: 'Speed sensor',      icon: 'speed',      ble: 'ble:speedSensor',                                 provides: ['speed', 'cadence'], detect: true},
     {id: 'smo2',       label: 'Muscle oxygen',     icon: 'smo2',       ble: 'ble:smo2',                                        provides: ['smo2', 'thb'], more: true},
     {id: 'core',       label: 'Core temperature',  icon: 'core',       ble: 'ble:coreTemp',                                    provides: ['coreBodyTemperature', 'skinTemperature', 'heartRate'], more: true},
     {id: 'controller', label: 'Controller',        icon: 'controller', ble: 'ble:openBikeControl',                             provides: ['virtualGear'], more: true},
