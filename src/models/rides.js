@@ -31,7 +31,9 @@ function summarize(db, elapsed = db.elapsed) {
         distance: Math.round(db.distance ?? 0),
         power: Math.round(db.powerAvg ?? 0),
         heartRate: Math.round(avg(records.filter(r => r.heart_rate > 0), 'heart_rate') || 0),
-        cadence: Math.round(db.cadenceAvg ?? 0),
+        // the recorded seconds, as the FIT file's avg_cadence: the live average also takes
+        // every reading before the start and while paused
+        cadence: Math.round(avg(records, 'cadence') || 0),
         kcal: Math.round(db.kcal ?? 0),
         ftp: db.ftp,
     };

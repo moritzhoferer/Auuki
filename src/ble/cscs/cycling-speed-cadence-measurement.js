@@ -35,6 +35,7 @@ function CSCMeasurement() {
         maxTime:    (2**16) * fields.lastCrankEventTime.resolution, // 1024
         // revs per second to revs per 60 seconds
         format:     (x) => Math.round(x * 60),
+        max:        250, // rpm
     });
 
     // wheel revolutions per second, times the wheel circumference is speed

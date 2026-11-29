@@ -15,6 +15,8 @@ function RevsOverTime(args = {}) {
     const maxRevs = expect(args.maxRevs, 'needs maxRevs.');
     const maxTime = expect(args.maxTime, 'needs maxTime.');
     const rate = args.rate ?? defaults.rate;
+    // a formatted value above this can't be real (two events a moment apart): keep the last one
+    const max = args.max ?? Infinity;
 
     // state
     let maxRateCount = defaults.maxRateCount;
@@ -92,9 +94,10 @@ function RevsOverTime(args = {}) {
             setRevs(rollOverRevs());
         }
 
-        value = format(
+        const next = format(
             (revs_2 - getRevs()) / ((time_2 - getTime()) / resolution)
         );
+        if(Number.isFinite(next) && next <= max) value = next;
 
         setRevs(revs_2);
         setTime(time_2);
