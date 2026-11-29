@@ -59,3 +59,10 @@ test('first upload and queued retry both specify the recording owner and its ID'
     expect(server.addRide).toHaveBeenCalledWith('fit', expect.any(Object), 'a', 'ride-1');
     expect(await rides.pendingSummaries('a')).toHaveLength(1);
 });
+
+test('average cadence comes from the recorded seconds, not the live average', async () => {
+    // a crank spike pushed the live average far off; the records are what the FIT file holds
+    const records = [{timestamp: 1000, cadence: 0}, {timestamp: 2000, cadence: 90}, {timestamp: 3000, cadence: 90}];
+    const kept = await rides.keep({...db, records, cadenceAvg: 6907}, 'a', 3);
+    expect(kept.ride.cadence).toBe(60);
+});

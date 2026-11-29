@@ -48,4 +48,19 @@ describe('CSC measurement', () => {
         }
         expect(data.wheelRevsPerSecond).toBeCloseTo(4);
     });
+
+    test('crank events a moment apart keep the last real cadence', () => {
+        const csc = CSCMeasurement();
+        csc.decode(packet({crank: {revs: 10, time: 0}}));
+        expect(csc.decode(packet({crank: {revs: 11, time: 683}})).cadence).toBe(90);
+        // packets under 0.5 s apart are held three times, the fourth is computed:
+        // 2 revs in 4/1024 s would be ~30000 rpm
+        let data;
+        for(const time of [684, 685, 686, 687]) {
+            data = csc.decode(packet({crank: {revs: 13, time}}));
+        }
+        expect(data.cadence).toBe(90);
+        // the next real revolution is measured from the skipped one
+        expect(csc.decode(packet({crank: {revs: 14, time: 687 + 683}})).cadence).toBe(90);
+    });
 });
