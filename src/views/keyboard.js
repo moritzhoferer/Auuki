@@ -74,9 +74,6 @@ function KeyboardControls() {
     let mode = ControlMode.erg;
     xf.sub('db:mode', x => mode = x);
 
-    let watchStatus = 'stopped';
-    xf.sub('db:watchStatus', x => watchStatus = x);
-
     // Modes Inc/Dec
     xf.sub('key:up', e => {
         if(trainerLocked()) return;

@@ -1,5 +1,5 @@
 import { xf, equals } from '../functions.js';
-import { UIView, icon, html, duration } from './ui.js';
+import { UIView, icon, html, duration, statusRow } from './ui.js';
 
 //
 // <ride-list limit="3">  recent rides with their Garmin status
@@ -101,27 +101,18 @@ document.addEventListener('click', (e) => {
 
 // summary: one row per place the ride can go, like the account rows
 
-function shareRow({iconName, label, status, on = false, action = ''}) {
-    return `<div class="sensor-row" data-status="${on ? 'on' : 'off'}">
-        ${icon(iconName, 'sensor-row--icon')}
-        <span class="sensor-row--text"><span class="sensor-row--label">${html(label)}</span>
-            <span class="sensor-row--status">${html(status)}</span></span>
-        <span class="sensor-row--actions">${action}</span>
-    </div>`;
-}
-
 function uploadRow(ride, rider, service) {
     const label = services[service];
     const status = ride.uploads?.[service] ?? 'none';
-    if(ride.pending) return shareRow({iconName: service, label, status: 'Waiting to sync with the server'});
-    if(equals(status, 'done')) return shareRow({iconName: service, label, status: 'Uploaded', on: true});
+    if(ride.pending) return statusRow({iconName: service, label, status: 'Waiting to sync with the server'});
+    if(equals(status, 'done')) return statusRow({iconName: service, label, status: 'Uploaded', on: true});
     if(!rider?.[service]?.connected) {
-        return shareRow({iconName: service, label, status: 'Not connected',
+        return statusRow({iconName: service, label, status: 'Not connected',
             action: `<button class="btn btn--ghost" data-action="screen" data-param="settings"
                 aria-label="Connect ${label} in settings">Connect</button>`});
     }
     const failed = equals(status, 'failed');
-    return shareRow({iconName: service, label, status: failed ? 'Upload failed' : 'Not uploaded yet',
+    return statusRow({iconName: service, label, status: failed ? 'Upload failed' : 'Not uploaded yet',
         action: `<button class="btn" data-ride-upload data-service="${service}" data-param="${html(ride.id)}"
             aria-label="Upload this ride to ${label}">${failed ? 'Retry' : 'Upload'}</button>`});
 }
@@ -155,7 +146,7 @@ class RideSummary extends UIView {
             <div class="summary--share">
                 ${uploadRow(ride, this.data.rider, 'garmin')}
                 ${uploadRow(ride, this.data.rider, 'intervals')}
-                ${ride.pending ? '' : shareRow({iconName: 'download', label: 'FIT file', status: 'For other apps',
+                ${ride.pending ? '' : statusRow({iconName: 'download', label: 'FIT file', status: 'For other apps',
                     action: `<button class="btn btn--ghost" data-action="ride:download" data-param="${html(ride.id)}"
                         aria-label="Download the FIT file">Download</button>`})}
             </div>`;

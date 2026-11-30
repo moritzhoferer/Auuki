@@ -1,7 +1,6 @@
-import { equals, exists, empty, first, last, xf, avg, max, toFixed, print, } from './functions.js';
-import { kphToMps, mpsToKph, timeDiff, pad } from './utils.js';
+import { equals, exists, empty, xf } from './functions.js';
 import { models } from './models/models.js';
-import { TimerStatus, EventType, } from './activity/enums.js';
+import { EventType } from './activity/enums.js';
 import { stepRange, scaleRange, scaleWatts, clampIntensity, intensityLimits, } from './models/range.js';
 
 // screens where pedalling (or a controller's resume) may start the chosen ride

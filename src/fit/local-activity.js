@@ -236,63 +236,11 @@ function LocalActivity(args = {}) {
         return stats;
     }
 
-    function timestampToDate(x) {
-        const timeKeys = ['time_created', 'start_time', 'timestamp'];
-        for(let timeKey of timeKeys) {
-            if(x[timeKey]) {
-                x[timeKey] = new Date(x[timeKey]);
-            }
-        }
-        return x;
-    }
-
-    function printAppData(records, laps, events) {
-        const _records = window.structuredClone(records);
-        const _laps = window.structuredClone(laps);
-        const _events = window.structuredClone(events);
-        console.log('----');
-        console.log('records');
-        console.log(_records.map(timestampToDate));
-        // console.log(records);
-        console.log('laps');
-        console.log(_laps.map(timestampToDate));
-        // console.log(laps);
-        console.log('events');
-        console.log(_events.map(timestampToDate));
-        // console.log(events);
-        console.log('----');
-    }
-
-    function printFITjs(structure) {
-        const select = ['record', 'event', 'lap', 'session', 'activity'];
-
-        console.log('----');
-        const _structure = window.structuredClone(structure);
-        const _filtered = [];
-        for(let record of _structure) {
-            if(record.type === "data") {
-                if(record.fields) {
-                    timestampToDate(record.fields);
-                }
-                if(select.includes(record.name)) {
-                    _filtered.push(record);
-                }
-            }
-        }
-        console.log(_filtered);
-        console.log('----');
-    }
-
-    // {records: [{<field>: Any}], laps: [{<field>: Any}]}
-    // ->
-    // [FITjs]
     function toFITjs(args = {}) {
         const records = args.records ?? [];
         const laps = args.laps ?? [];
         const events = args.events ?? [];
         const ftp = args.ftp ?? 200;
-
-        // printAppData(records, laps, events);
 
         const activity_start_time = first(events)?.start_time ?? findFirstRecord(records).timestamp;
         const time_created = last(laps)?.timestamp ?? findLastRecord(records)?.timestamp;
@@ -402,8 +350,6 @@ function LocalActivity(args = {}) {
 
         const header = first(structure);
         header.dataSize = getSize(structure).dataSize;
-
-        // printFITjs(structure);
 
         return structure;
     }

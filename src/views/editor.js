@@ -1,4 +1,4 @@
-import { xf, equals, exists, empty, first, second, last, toFixed } from '../functions.js';
+import { exists, empty, first, second, toFixed } from '../functions.js';
 import { models, } from '../models/models.js';
 import { formatTime } from '../utils.js';
 import { zwo } from '../workouts/zwo.js';
@@ -117,10 +117,6 @@ function Row(args = {}) {
         return uuid();
     }
 
-    function setTime(value) {
-        state.time = fields.time.decode(value);
-    }
-
     function setDuration(value) {
         state.duration = fields.duration.decode(value);
     }
@@ -159,10 +155,6 @@ function Row(args = {}) {
 
     function getSelect() {
         return state.select;
-    }
-
-    function getTime() {
-        return state.time;
     }
 
     function getDuration() {
@@ -215,24 +207,23 @@ function Row(args = {}) {
     function toRamp(row) {
         const timeStep = 10;
         const duration = row.duration;
-        const stepsCount = parseInt(duration / timeStep);
-        const powerStep  = (row.ramp - row.power) / (stepsCount - 1);
+        // at least one step; the last one takes the leftover seconds
+        const stepsCount = Math.max(1, Math.floor(duration / timeStep));
+        const lastStep   = duration - timeStep * (stepsCount - 1);
+        const powerStep  = stepsCount > 1 ? (row.ramp - row.power) / (stepsCount - 1) : 0;
 
         let steps = [];
         let power = row.power;
 
         for(let i = 0; i < stepsCount; i++) {
-            const step = {duration: timeStep, power};
+            const step = {duration: (i === stepsCount - 1) ? lastStep : timeStep, power};
             if(exists(row.slope)) step.slope = row.slope;
             if(exists(row.cadence)) step.cadence = row.cadence;
             steps.push(step);
             power = (power + powerStep);
         }
 
-        const fixedSteps = steps.map((step) => {
-            step.power = toFixed(step.power, 2);
-            return step;
-        });
+        for(const step of steps) step.power = toFixed(step.power, 2);
 
         return steps;
     }
@@ -266,38 +257,6 @@ function Row(args = {}) {
         toView,
         toInterval,
         toStep,
-    });
-}
-
-function Selection(args = {}) {
-    const state = new Map();
-
-    function set(rows) {
-        rows.forEach(add);
-        return state;
-    }
-    function get() {
-        return state;
-    }
-    function add(row) {
-        state.set(row.id, row);
-        return state;
-    }
-    function remove(row) {
-        state.delete(row.id);
-        return state;
-    }
-    function clear() {
-        state.clear();
-        return state;
-    }
-
-    return Object.freeze({
-        set,
-        get,
-        add,
-        remove,
-        clear,
     });
 }
 
@@ -378,7 +337,7 @@ function Editor() {
         }, []);
 
         workout.meta = Object.assign(workout.meta, meta);
-        workout.intervals = Object.assign(workout.intervals, intervals);
+        workout.intervals = intervals;
 
         console.log(workout);
     }
@@ -588,8 +547,8 @@ class WorkoutEditor extends HTMLElement {
         this.$description.addEventListener(`input`, this.onDescription.bind(this), this.signal);
         this.$add.addEventListener(`click`, this.onAdd.bind(this), this.signal);
         this.$remove.addEventListener(`click`, this.onRemove.bind(this), this.signal);
-        this.$save.addEventListener(`click`, this.onSave.bind(this), this.signal);
-        this.$download.addEventListener(`click`, this.onDownload.bind(this), this.signal);
+        this.$save.addEventListener(`click`, this.save.bind(this), this.signal);
+        this.$download.addEventListener(`click`, this.download.bind(this), this.signal);
 
         this.$name.value = this.editor.getName();
         this.$author.value = this.editor.getAuthor();
@@ -626,16 +585,6 @@ class WorkoutEditor extends HTMLElement {
         this.editor.setDescription(e.target.value);
     }
     onAdd(e) {
-        // const rowModel = this.editor.add();
-        // const rowView = RowView({model: rowModel});
-        // this.rows.set(this.rows.size, rowView);
-        // this.$body.insertAdjacentHTML('beforeend', rowView.build());
-        // const $row = this.$body.lastChild;
-        // rowView.connect($row);
-
-        // this.setTimeRefs();
-        // this.setTime();
-
         const rowModels = this.editor.add();
 
         rowModels.forEach(rowModel => {
@@ -661,24 +610,6 @@ class WorkoutEditor extends HTMLElement {
             this.setTimeRefs();
             this.setTime();
         }
-    }
-    validate(fn) {
-        // const { isValid, errors } = this.editor.validate();
-        // if(isValid) {
-        //     fn();
-        // } else {
-        //     this.onError(errors);
-        // }
-
-        fn();
-    }
-    onError(errors) {
-    }
-    onSave() {
-        this.validate(this.save.bind(this));
-    }
-    onDownload() {
-        this.validate(this.download.bind(this));
     }
     save() {
         this.editor.save();

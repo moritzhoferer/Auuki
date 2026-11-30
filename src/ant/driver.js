@@ -1,5 +1,4 @@
 import { xf, equals, existance, isArray, dataviewToArray, delay } from '../functions.js';
-import { time } from '../utils.js';
 import { SerialDriver, SerialPolyfillDriver } from './web-serial.js';
 import { ids } from './constants.js';
 

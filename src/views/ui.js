@@ -34,6 +34,15 @@ function icon(name, extra = '') {
 
 const html = escapeHtml;
 
+function statusRow({iconName, label, status, on = false, action = ''}) {
+    return `<div class="sensor-row" data-status="${on ? 'on' : 'off'}">
+        ${icon(iconName, 'sensor-row--icon')}
+        <span class="sensor-row--text"><span class="sensor-row--label">${html(label)}</span>
+            <span class="sensor-row--status">${html(status)}</span></span>
+        <span class="sensor-row--actions">${action}</span>
+    </div>`;
+}
+
 
 // the db, once the app is ready: views created later start from the current values
 let state = null;
@@ -263,5 +272,6 @@ export {
     duration,
     icon,
     html,
+    statusRow,
     bindPressed,
 };
