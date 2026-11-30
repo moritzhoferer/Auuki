@@ -5,7 +5,6 @@ const resources = [
     'privacy.html',
     'css/flux.css',
 
-    'images/connections/garmin-connect.png',
     'images/logo/logo-192px.png',
     'images/logo/logo-512px.png',
     'images/logo/logo-1024px.png',
@@ -32,7 +31,6 @@ const resources = [
     'ant/search-channel.js',
     'ant/types.js',
     'ant/web-serial.js',
-    'ant/web-usb.js',
 
     'ble/bas/bas.js',
     'ble/bas/battery-level.js',
@@ -116,7 +114,6 @@ const resources = [
     'models/api.js',
     'models/auth.js',
     'models/config.js',
-    'models/enums.js',
     'models/intervals.js',
     'models/models.js',
     'models/strava.js',
@@ -134,7 +131,6 @@ const resources = [
     'views/data-views.js',
     'views/editor.js',
     'views/effect-views.js',
-    'views/graph.js',
     'views/keyboard.js',
     'views/moxy-graph.js',
     'views/planned-list.js',

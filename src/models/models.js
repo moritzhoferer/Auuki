@@ -1356,19 +1356,6 @@ class VirtualGear extends Model {
     }
 }
 
-class TSS {
-    // TSS = (t * NP * IF) / (FTP * 3600) * 100
-    // NP:
-    // 1. Calculate a rolling 30-second average power for the workout or
-    //    specific section of data
-    // 2. Raise the resulting values to the fourth power.
-    // 3. Determine the average of these values.
-    // 4. Find the fourth root of the resulting average.
-    // IF = NP / FTP
-}
-
-
-
 const power = new Power({prop: 'power'});
 const cadence = new Cadence({prop: 'cadence'});
 const heartRate = new HeartRate({prop: 'heartRate'});

@@ -1,5 +1,5 @@
 import { xf, equals } from '../functions.js';
-import { UIView, icon, html } from './ui.js';
+import { UIView, icon, html, statusRow } from './ui.js';
 
 //
 // Riders: picker, first-time setup and the account forms.
@@ -122,15 +122,6 @@ customElements.define('rider-pin', RiderPin);
 // one row like a sensor: icon, name, status, button on the right.
 // Connect opens the form below the row.
 //
-function accountRow({iconName, label, status, on, action}) {
-    return `<div class="sensor-row" data-status="${on ? 'on' : 'off'}">
-        ${icon(iconName, 'sensor-row--icon')}
-        <span class="sensor-row--text"><span class="sensor-row--label">${html(label)}</span>
-            <span class="sensor-row--status">${html(status)}</span></span>
-        <span class="sensor-row--actions">${action}</span>
-    </div>`;
-}
-
 function connectButton(open, label) {
     return open ? '' : `<button class="btn" type="button" data-account="open" aria-label="Connect ${html(label)}">Connect</button>`;
 }
@@ -174,12 +165,12 @@ class IntervalsAccount extends UIView {
         const label = 'Intervals.icu';
         const intervals = this.data.rider?.intervals ?? {};
         if(intervals.connected) {
-            this.innerHTML = accountRow({iconName: 'intervals', label, on: true,
+            this.innerHTML = statusRow({iconName: 'intervals', label, on: true,
                 status: `Athlete ${intervals.athleteId}`,
                 action: `<button class="btn btn--ghost" data-action="intervals:disconnect" aria-label="Disconnect Intervals.icu">Disconnect</button>`});
             return;
         }
-        this.innerHTML = accountRow({iconName: 'intervals', label, status: 'Not connected', action: connectButton(this.open, label)}) +
+        this.innerHTML = statusRow({iconName: 'intervals', label, status: 'Not connected', action: connectButton(this.open, label)}) +
             (this.open ? `<form class="account-form">
                 <p class="muted">Planned workouts, FTP and weight. Find the API key and athlete ID in Intervals.icu under Settings, Developer settings.</p>
                 <label class="field"><span>API key</span><input name="apiKey" type="password" autocomplete="off" required minlength="8"></label>
@@ -224,7 +215,7 @@ class GarminAccount extends UIView {
     render() {
         const label = 'Garmin Connect';
         if(this.data.rider?.garmin?.connected) {
-            this.innerHTML = accountRow({iconName: 'garmin', label, on: true, status: 'Connected',
+            this.innerHTML = statusRow({iconName: 'garmin', label, on: true, status: 'Connected',
                 action: `<button class="btn btn--ghost" data-action="garmin:disconnect" aria-label="Disconnect Garmin Connect">Disconnect</button>`});
             return;
         }
@@ -243,7 +234,7 @@ class GarminAccount extends UIView {
                 <p class="form-error" role="alert" hidden></p>
                 ${formButtons('Connect')}
             </form>`;
-        this.innerHTML = accountRow({iconName: 'garmin', label, status: 'Not connected', action: connectButton(this.open, label)}) +
+        this.innerHTML = statusRow({iconName: 'garmin', label, status: 'Not connected', action: connectButton(this.open, label)}) +
             (this.open ? form : '');
     }
 }

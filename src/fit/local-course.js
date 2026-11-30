@@ -1,9 +1,74 @@
-import { exists, equals, first, toFixed, } from '../functions.js';
+import { exists, equals, first } from '../functions.js';
 import { FITjs } from './fitjs.js';
-import { g } from '../views/graph.js';
+
+/*
+ (c) 2017, Vladimir Agafonkin
+ Simplify.js, a high-performance JS polyline simplification library
+ mourner.github.io/simplify-js
+*/
+
+// square distance from a point to a segment
+function getSqSegDist(p, p1, p2) {
+
+    var x = p1.x,
+        y = p1.y,
+        dx = p2.x - x,
+        dy = p2.y - y;
+
+    if (dx !== 0 || dy !== 0) {
+
+        var t = ((p.x - x) * dx + (p.y - y) * dy) / (dx * dx + dy * dy);
+
+        if (t > 1) {
+            x = p2.x;
+            y = p2.y;
+
+        } else if (t > 0) {
+            x += dx * t;
+            y += dy * t;
+        }
+    }
+
+    dx = p.x - x;
+    dy = p.y - y;
+
+    return dx * dx + dy * dy;
+}
+
+function simplifyDPStep(points, first, last, sqTolerance, simplified) {
+    var maxSqDist = sqTolerance,
+        index;
+
+    for (var i = first + 1; i < last; i++) {
+        var sqDist = getSqSegDist(points[i], points[first], points[last]);
+
+        if (sqDist > maxSqDist) {
+            index = i;
+            maxSqDist = sqDist;
+        }
+    }
+
+    if (maxSqDist > sqTolerance) {
+        if (index - first > 1) simplifyDPStep(points, first, index, sqTolerance, simplified);
+        simplified.push(points[index]);
+        if (last - index > 1) simplifyDPStep(points, index, last, sqTolerance, simplified);
+    }
+}
+
+// simplification using Ramer-Douglas-Peucker algorithm
+function simplifyDouglasPeucker(points, sqTolerance) {
+    if (points.length <= 2) return points;
+    var last = points.length - 1;
+
+    var simplified = [points[0]];
+    simplifyDPStep(points, 0, last, sqTolerance, simplified);
+    simplified.push(points[last]);
+
+    return simplified;
+}
 
 function toCourse(points, distance, name, description) {
-    const pointsSimplified = g.simplify(points, 0.5, true).map((p, i, xs) => {
+    const pointsSimplified = simplifyDouglasPeucker(points, 0.5 ** 2).map((p, i, xs) => {
         const x1 = xs[i].x;
         const y1 = xs[i].y;
         const x2 = (xs[i+1]?.x ?? xs[i].x);
@@ -58,7 +123,6 @@ function decode(view, fileName) {
     console.log(courseJS);
 
     const name = courseName(courseJS, fileName);
-    const author = `n/a`;
     const description = ``;
 
     let distanceTotal = 0;
