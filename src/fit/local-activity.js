@@ -242,7 +242,6 @@ function LocalActivity(args = {}) {
         const events = args.events ?? [];
         const ftp = args.ftp ?? 200;
 
-
         const activity_start_time = first(events)?.start_time ?? findFirstRecord(records).timestamp;
         const time_created = last(laps)?.timestamp ?? findLastRecord(records)?.timestamp;
         const timestamp    = time_created;
@@ -351,7 +350,6 @@ function LocalActivity(args = {}) {
 
         const header = first(structure);
         header.dataSize = getSize(structure).dataSize;
-
 
         return structure;
     }

@@ -44,15 +44,6 @@ function dateToDashString(date) {
     return `${day}-${month}-${year}-at-${hour}-${minute}h`;
 }
 
-function time() {
-    const date = new Date();
-    const hours = (date.getHours()).toString().padStart(2,'0');
-    const minutes = (date.getMinutes()).toString().padStart(2,'0');
-    const seconds = (date.getSeconds()).toString().padStart(2,'0');
-    const milliseconds = (date.getSeconds().toString()).padStart(4,'0');
-    return `${hours}:${minutes}:${seconds}:${milliseconds}`;
-}
-
 function isoDate(date = new Date(), local = true) {
     if(local) {
         const day   = (date.getDate()).toString().padStart(2, '0');
@@ -100,13 +91,6 @@ function timeDiff(timestamp1, timestamp2) {
     let difference = (timestamp1 / 1000) - (timestamp2 / 1000);
     return Math.round(Math.abs(difference));
 };
-
-function pad(xs = [], length = 0, value = 0) {
-    for(let i = xs.length-1; i < length; i += 1) {
-        xs.push(value);
-    }
-    return xs;
-}
 
 function calculateCRC(uint8array, start, end) {
     const crcTable = [
@@ -162,11 +146,9 @@ export {
     isoDate,
     isToday,
     format,
-    time,
     timeDiff,
     inRange,
     hex,
-    pad,
     calculateCRC,
     typeToAccessor,
 };

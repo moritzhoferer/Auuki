@@ -115,7 +115,7 @@ function isCourseDataMessage(x) {
 function courseName(course, fileName) {
     const courseDataMessage = course.find(isCourseDataMessage);
     const name = courseDataMessage?.fields?.name ?? fileName;
-    return name.replace(/.fit/gi, '').replace(/_|-/gi, ' ');
+    return name.replace(/\.fit$/i, '').replace(/_|-/gi, ' ');
 }
 
 function decode(view, fileName) {
@@ -131,7 +131,7 @@ function decode(view, fileName) {
     const dataRecords = courseJS.filter(r => isDataRecord(r) && hasDistance(r));
     const altitudeRecords = dataRecords.filter(hasAltitude);
 
-    let prevAltitude = first(altitudeRecords).fields.altitude;
+    let prevAltitude = first(altitudeRecords)?.fields.altitude ?? 0;
 
     const points = dataRecords.reduce((acc, m, i, xs) => {
         if(!exists(m.fields.altitude)) {

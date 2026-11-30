@@ -207,14 +207,16 @@ function Row(args = {}) {
     function toRamp(row) {
         const timeStep = 10;
         const duration = row.duration;
-        const stepsCount = parseInt(duration / timeStep);
-        const powerStep  = (row.ramp - row.power) / (stepsCount - 1);
+        // at least one step; the last one takes the leftover seconds
+        const stepsCount = Math.max(1, Math.floor(duration / timeStep));
+        const lastStep   = duration - timeStep * (stepsCount - 1);
+        const powerStep  = stepsCount > 1 ? (row.ramp - row.power) / (stepsCount - 1) : 0;
 
         let steps = [];
         let power = row.power;
 
         for(let i = 0; i < stepsCount; i++) {
-            const step = {duration: timeStep, power};
+            const step = {duration: (i === stepsCount - 1) ? lastStep : timeStep, power};
             if(exists(row.slope)) step.slope = row.slope;
             if(exists(row.cadence)) step.cadence = row.cadence;
             steps.push(step);
@@ -335,7 +337,7 @@ function Editor() {
         }, []);
 
         workout.meta = Object.assign(workout.meta, meta);
-        workout.intervals = Object.assign(workout.intervals, intervals);
+        workout.intervals = intervals;
 
         console.log(workout);
     }

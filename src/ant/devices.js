@@ -1,5 +1,4 @@
 import { xf, equals, exists, existance, empty, last, dataviewToArray, delay } from '../functions.js';
-import { time } from '../utils.js';
 import { ids, events, keys } from './constants.js';
 import { message } from './message.js';
 import { fec } from './fec.js';
