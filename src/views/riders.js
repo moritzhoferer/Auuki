@@ -47,52 +47,74 @@ const pinField = (label = 'PIN (optional)', help = '4 to 8 digits. Leave empty f
 class RiderPicker extends UIView {
     props() { return ['riders']; }
     config() {
-        this.selected = '';
-        this.on('rider:login-failed', ({id, error}) => {
-            this.selected = id;
-            this.render();
-            showError(this.querySelector('form'), error);
-            this.querySelector('input[name="pin"]')?.focus();
-        });
         this.addEventListener('click', (e) => {
             const $rider = e.target.closest('[data-rider]');
             if(!$rider) return;
             if($rider.dataset.pin === 'true') {
-                this.selected = $rider.dataset.rider;
-                this.render();
-                this.querySelector('input[name="pin"]')?.focus();
+                xf.dispatch('rider:pin', {id: $rider.dataset.rider});
             } else {
                 xf.dispatch('ui:rider:pick', {id: $rider.dataset.rider});
             }
         }, this.signal);
-        this.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const { pin } = formData(e.target);
-            xf.dispatch('ui:rider:pick', {id: this.selected, pin});
-        }, this.signal);
     }
     render() {
         const riders = this.data.riders ?? [];
-        const selected = riders.find(r => equals(r.id, this.selected));
         this.innerHTML = `<ul class="rider-grid">${riders.map(r => `
             <li><button class="rider-btn" data-rider="${html(r.id)}" data-pin="${r.hasPin}"
-                    aria-label="${html(r.name)}${r.hasPin ? ', needs a PIN' : ''}" aria-pressed="${equals(r.id, this.selected)}">
-                ${avatar(r.name)}<span>${html(r.name)}</span>${r.hasPin ? icon('lock', 'rider-btn--lock') : ''}
+                    aria-label="${html(r.name)}${r.hasPin ? ', needs a PIN' : ''}">
+                <span class="rider-btn--avatar">${avatar(r.name)}${r.hasPin ? `<span class="rider-btn--lock">${icon('lock')}</span>` : ''}</span>
+                <span class="rider-btn--name" title="${html(r.name)}">${html(r.name)}</span>
             </button></li>`).join('')}
             <li><button class="rider-btn rider-btn--add" data-action="screen" data-param="setup">
-                <span class="avatar avatar--add" aria-hidden="true">${icon('plus')}</span><span>Add rider</span>
+                <span class="avatar avatar--add" aria-hidden="true">${icon('plus')}</span><span class="rider-btn--name">Add rider</span>
             </button></li>
-        </ul>
-        ${selected ? `<form class="card pin-form">
-            <label class="field"><span>PIN for ${html(selected.name)}</span>
-                <input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required pattern="\\d{4,8}" maxlength="8"></label>
-            <p class="form-error" role="alert" hidden></p>
-            <button class="btn btn--primary" type="submit">Continue</button>
-        </form>` : ''}`;
+        </ul>`;
     }
 }
 
 customElements.define('rider-picker', RiderPicker);
+
+
+//
+// <rider-pin>  the form in the PIN sheet. Opens for a rider with a PIN or after a
+// failed login; Close, Esc and the backdrop cancel it. A wrong PIN keeps it open
+// with the error.
+//
+class RiderPin extends UIView {
+    props() { return ['riders']; }
+    config() {
+        this.rider = '';
+        this.on('rider:pin', ({id}) => this.open(id));
+        this.on('rider:login-failed', ({id, error}) => this.open(id, error));
+        // forget the typed PIN once the sheet closes
+        this.on('db:sheet', (sheet) => {
+            if(!equals(sheet, 'pin')) this.querySelector('form')?.reset();
+        });
+        this.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const { pin } = formData(e.target);
+            xf.dispatch('ui:rider:pick', {id: this.rider, pin});
+        }, this.signal);
+    }
+    open(id, error = '') {
+        this.rider = id;
+        this.render();
+        xf.dispatch('ui:sheet', 'pin');
+        showError(this.querySelector('form'), error);
+        this.querySelector('input[name="pin"]')?.focus();
+    }
+    render() {
+        const rider = (this.data.riders ?? []).find(r => equals(r.id, this.rider));
+        this.innerHTML = `<form class="pin-form">
+            <label class="field"><span>PIN for ${html(rider?.name ?? '')}</span>
+                <input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required pattern="\\d{4,8}" maxlength="8" autofocus></label>
+            <p class="form-error" role="alert" hidden></p>
+            <button class="btn btn--primary" type="submit">Continue</button>
+        </form>`;
+    }
+}
+
+customElements.define('rider-pin', RiderPin);
 
 
 //

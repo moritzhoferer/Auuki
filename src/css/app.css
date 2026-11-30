@@ -361,12 +361,14 @@ main { padding: var(--pad); }
 /* who's riding */
 .rider-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr));
     gap: var(--gap);
 }
+/* tiles fill their grid cell, so every tile in a row is the same height */
+.rider-grid > li { display: flex; min-width: 0; }
 .rider-btn {
     display: flex; flex-direction: column; align-items: center; gap: 10px;
-    width: 100%;
+    flex: 1; min-width: 0;
     padding: 20px 8px;
     border: 1px solid var(--border); border-radius: var(--radius-lg);
     background: var(--surface); color: var(--text);
@@ -376,7 +378,24 @@ main { padding: var(--pad); }
 .rider-btn .avatar { width: 64px; height: 64px; font-size: 1.4rem; }
 .avatar--add { background: var(--surface-2); color: var(--muted); }
 .rider-btn .icon { width: 14px; height: 14px; }
-.pin-form { margin-top: var(--gap); }
+/* PIN lock as a badge on the avatar, so it adds no row to the tile */
+.rider-btn--avatar { position: relative; display: inline-grid; }
+.rider-btn--lock {
+    position: absolute; right: -2px; bottom: -2px;
+    display: grid; place-items: center;
+    width: 24px; height: 24px;
+    border: 2px solid var(--surface); border-radius: 50%;
+    background: var(--surface-2); color: var(--text);
+}
+.rider-btn--lock .icon { width: 12px; height: 12px; }
+/* long names: break anywhere, at most two lines, full name in the tooltip */
+.rider-btn--name {
+    max-width: 100%;
+    text-align: center;
+    overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+    overflow: hidden;
+}
 
 /* setup */
 .step-count { color: var(--muted); font-size: .9rem; }
@@ -871,6 +890,7 @@ button.editor--td { cursor: pointer; }
         border-bottom: 1px solid var(--border);
         border-radius: var(--radius-lg);
     }
+    dialog.sheet--pin { width: 400px; }
 }
 
 @media (max-width: 600px) {
