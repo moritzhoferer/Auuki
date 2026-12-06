@@ -98,6 +98,15 @@ function OffStep(element) {
     return attributesToStep(spec);
 }
 
+// PowerAvg: seconds of power averaging to show while the step runs
+// (0 or 1 = instant power). Stored on the step as `poweravg`.
+function withPowerAvg(step, powerAvg) {
+    if(exists(powerAvg) && !exists(step.poweravg)) {
+        step.poweravg = powerAvg;
+    }
+    return step;
+}
+
 function isTextEventTag(name) {
     return equals(String(name).toLowerCase(), 'textevent');
 }
@@ -277,6 +286,7 @@ function Element(args = {}) {
         if(exists(step.power)) res.Power = step.power;
         if(exists(step.cadence)) res.Cadence = step.cadence;
         if(exists(step.slope)) res.Slope = step.slope;
+        if(exists(step.poweravg)) res.PowerAvg = step.poweravg;
 
         return res;
     }
@@ -322,8 +332,8 @@ function IntervalsT(args = {}) {
         const duration   = calcDuration(element);
         const stepsCount = existance(element.Repeat, 1);
 
-        const onStep  = OnStep(element);
-        const offStep = OffStep(element);
+        const onStep  = withPowerAvg(OnStep(element), element.PowerAvg);
+        const offStep = withPowerAvg(OffStep(element), element.PowerAvg);
         const steps   = repeat(stepsCount)(function(acc) {
             acc.push({duration: onStep.duration, steps: [onStep]});
             acc.push({duration: offStep.duration, steps: [offStep]});
@@ -363,6 +373,7 @@ function FreeRide(args = {}) {
         const power    = 0;
         const slope    = 0;
         const steps    = [];
+        const powerAvg = element.PowerAvg;
 
         let simDuration   = 0;
         let trackDistance = 0;
@@ -386,6 +397,8 @@ function FreeRide(args = {}) {
         } else {
             steps.push({duration, slope, power});
         }
+
+        steps.forEach((step) => withPowerAvg(step, powerAvg));
 
         let interval = {};
 
@@ -449,7 +462,7 @@ function Warmup(args = {}) {
 
         const fixedSteps = steps.map((step) => {
             step.power = toFixed(step.power, 2);
-            return step;
+            return withPowerAvg(step, element.PowerAvg);
         });
 
         return first(assignMessages([{
@@ -468,6 +481,7 @@ function Warmup(args = {}) {
 
         if(exists(start.power)) res.PowerLow = start.power;
         if(exists(end.power))   res.PowerHigh = end.power;
+        if(exists(start.poweravg)) res.PowerAvg = start.poweravg;
 
         return res;
     }
@@ -508,7 +522,7 @@ function Cooldown(args = {}) {
 
         const fixedSteps = steps.map((step) => {
             step.power = toFixed(step.power, 2);
-            return step;
+            return withPowerAvg(step, element.PowerAvg);
         });
 
         return first(assignMessages([{
@@ -527,6 +541,7 @@ function Cooldown(args = {}) {
 
         if(exists(start.power)) res.PowerLow = start.power;
         if(exists(end.power))   res.PowerHigh  = end.power;
+        if(exists(start.poweravg)) res.PowerAvg = start.poweravg;
 
         return res;
     }
@@ -852,6 +867,10 @@ const Attrs = {
     OffPower:  Attribute({name: 'OffPower', decode: parseFloat}),
     PowerLow:  Attribute({name: 'PowerLow', decode: parseFloat}),
     PowerHigh: Attribute({name: 'PowerHigh', decode: parseFloat}),
+
+    PowerAvg:    Attribute({name: 'PowerAvg', decode: parseInt}),
+    OnPowerAvg:  Attribute({name: 'OnPowerAvg', decode: parseInt}),
+    OffPowerAvg: Attribute({name: 'OffPowerAvg', decode: parseInt}),
 
     Cadence:        Attribute({name: 'Cadence', decode: parseInt}),
     CadenceLow:     Attribute({name: 'CadenceLow', decode: parseInt}),

@@ -33,6 +33,8 @@ let db = {
 
     power1s: models.power1s.default,
     power3s: models.power3s.default,
+    powerWindow: 10,
+    powerDisplay: 0,
     powerInZone: models.powerInZone.default,
 
     powerLap: models.powerLap.default,
@@ -197,6 +199,14 @@ xf.reg('power1s', (power, db) => {
 
     db.powerLapCount = models.powerLap.count;
     db.powerAvgCount = models.powerAvg.count;
+});
+
+xf.reg('powerWindow', (window, db) => {
+    db.powerWindow = window;
+});
+
+xf.reg('powerDisplay', (power, db) => {
+    db.powerDisplay = power;
 });
 
 xf.reg('power3s', (power, db) => {
