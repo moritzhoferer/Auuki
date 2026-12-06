@@ -36,6 +36,8 @@ ports to the server and don't point the name at your public IP.
 - A free account at [duckdns.org](https://www.duckdns.org).
 - On the devices you ride with: Chrome or Edge. Brave works after enabling
   `brave://flags/#brave-web-bluetooth-api`. Safari on iPhone/iPad has no Web Bluetooth.
+  Optional: for sensors that reconnect on their own after a reload, see
+  [Reconnect sensors automatically](../README.md#reconnect-sensors-automatically-optional).
 
 ## 1. Prepare the server
 
@@ -148,6 +150,7 @@ its volume.
 | Caddy can't bind the port | Another service uses it. Free it or set `HTTPS_PORT` (step 1). |
 | Certificate fails in the Caddy log | Wrong `DUCKDNS_API_TOKEN` or `AUUKI_HOST`, or the server has no internet access. |
 | Page loads but sensors can't connect | Browser without Web Bluetooth (Safari, Firefox) or Brave with the flag off. |
+| Sensors don't reconnect after a reload or in a new tab | Optional Chrome setting is off. Enable `chrome://flags/#enable-web-bluetooth-new-permissions-backend` and restart Chrome (see [README](../README.md#reconnect-sensors-automatically-optional)). Sensors connected before logging in, or disconnected by hand, are not saved. |
 | Logged out on every reload | The page isn't on https. Session cookies are https only behind the proxy. |
 
 Useful commands on the server:

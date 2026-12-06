@@ -409,7 +409,10 @@ function Connectable(args = {}) {
     //
     // String -> Bool
     async function connectKnown(deviceId) {
-        if(typeof navigator.bluetooth?.getDevices !== 'function') return false;
+        if(typeof navigator.bluetooth?.getDevices !== 'function') {
+            print.log(`:connectable 'getDevices not supported, saved sensor not reconnected (Chrome: enable-web-bluetooth-new-permissions-backend flag)'`);
+            return false;
+        }
         if(!equals(getStatus(), Status.disconnected) || _reconnecting) return false;
         const attempt = _attempt;
         const devices = await navigator.bluetooth.getDevices();

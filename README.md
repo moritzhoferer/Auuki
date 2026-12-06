@@ -108,6 +108,22 @@ From the original project, still true for this fork:
 On Linux, the experimental web platform features flag may be needed
 (`chrome://flags/#enable-experimental-web-platform-features`).
 
+### Reconnect sensors automatically (optional)
+
+Sensors you connect while logged in are saved for your rider in this browser. With one
+Chrome setting they connect again on their own when you reload, open a new tab or log in
+later, as soon as they are in range. You don't have to pick them from the device list again.
+
+1. Open `chrome://flags/#enable-web-bluetooth-new-permissions-backend`
+   (`edge://flags/...` in Edge) and set it to **Enabled**.
+2. Restart the browser.
+3. Log in and connect your sensors once. From then on they show "Reconnecting…" and
+   come back on their own.
+
+This works in Chrome and Edge on desktop. Without the setting, everything else works the
+same and you connect sensors by hand after each reload. A sensor you disconnect by hand
+is forgotten, and switching riders brings in the other rider's sensors.
+
 Trainers work over Bluetooth FTMS, Tacx FE-C over BLE or Wahoo CPS, which covers most
 smart trainers since 2020. ANT+ through a USB stick is experimental. See the
 [original README](https://github.com/dvmarinoff/Auuki#supported-trainers) for details.
