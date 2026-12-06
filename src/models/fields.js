@@ -31,7 +31,12 @@ const fields = [
      },
      sensors: ['trainer', 'speed', 'cadence', 'power'], deps: ['speed']},
     {key: 'distance',     label: 'Distance',    unit: (db) => metric(db) ? 'km' : 'mi',
-     format: (meters, db) => meters > 0 ? (meters / (metric(db) ? 1000 : 1609.34)).toFixed(2) : '--',
+     // never more than five characters: 99.99, 999.9, 9999
+     format: (meters, db) => {
+         if(!(meters > 0)) return '--';
+         const d = meters / (metric(db) ? 1000 : 1609.34);
+         return d.toFixed(d < 99.995 ? 2 : d < 999.95 ? 1 : 0);
+     },
      sensors: ['trainer', 'speed', 'cadence', 'power']},
     {key: 'smo2',         label: 'SmO2',        unit: () => '%',    format: fixed(1),         sensors: ['smo2']},
     {key: 'thb',          label: 'tHb',         unit: () => 'g/dl', format: fixed(2),         sensors: ['smo2']},

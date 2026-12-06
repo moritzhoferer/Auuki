@@ -683,13 +683,16 @@ interval-block.final .rp-interval--next :is(.tile--label, .rp-next--what) { colo
 .ride-elapsed { display: flex; flex-direction: column; justify-content: center; padding: 0 2px; }
 .ride-elapsed--value { font-size: 64px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -.02em; }
 
-/* pacing: the hero. Four designed steps (rows): S 3, M 4, L 6, XL 8. The status colour
+/* pacing: the hero. Four designed steps (rows): S 3, M 4, L 5, XL 7, each just above its content. The status colour
    tints the border and the background. */
 pacing-box {
-    --c: var(--border); --num: 104px; --tv: 20px; --zh: 20px; --st: .8rem; --sv: 1.25rem;
+    --c: var(--border); --num: 104px; --tv: 20px; --zh: 20px; --st: .8rem; --sv: 1.25rem; --pg: 8px;
     position: relative;
-    display: flex; flex-direction: column; justify-content: space-between;
-    padding: var(--card-pad) calc(var(--card-pad) + 2px);
+    /* status on top; number, gauge and stats stay together with even gaps and sit in the
+       middle of the room below, instead of being pushed to the edges */
+    --py: var(--card-pad); --px: calc(var(--card-pad) + 2px);
+    display: flex; flex-direction: column; gap: var(--pg);
+    padding: var(--py) var(--px);
     border: 2px solid var(--c);
     border-radius: var(--radius-lg);
     background: color-mix(in srgb, var(--c) 10%, var(--surface));
@@ -698,13 +701,17 @@ pacing-box[data-zone="none"] { background: var(--surface); }
 pacing-box[data-zone="in"]   { --c: var(--in); }
 pacing-box[data-zone="near"] { --c: var(--near); }
 pacing-box[data-zone="out"]  { --c: var(--out); }
-pacing-box[data-step="s"]  { --num: 72px;  --tv: 18px; --zh: 14px; --st: .75rem; --sv: 1.1rem; }
-pacing-box[data-step="l"]  { --num: 148px; --tv: 24px; --zh: 26px; --st: .95rem; --sv: 1.5rem; }
-pacing-box[data-step="xl"] { --num: 240px; --tv: 28px; --zh: 34px; --st: 1.1rem; --sv: 1.9rem; padding: 16px 20px; }
-.rp-pacing--status { min-height: 1.4em; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: var(--st); }
+pacing-box[data-step="s"]  { --num: 72px;  --tv: 18px; --zh: 14px; --st: .75rem; --sv: 1.1rem; --pg: 4px; }
+pacing-box[data-step="l"]  { --num: 148px; --tv: 24px; --zh: 26px; --st: .95rem; --sv: 1.5rem; --pg: 12px; }
+pacing-box[data-step="xl"] { --num: 240px; --tv: 28px; --zh: 34px; --st: 1.1rem; --sv: 1.9rem; --pg: 16px; --py: 16px; --px: 20px; }
+.rp-pacing--status { min-height: 1.4em; padding-right: 4.5em; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: var(--st); }
 .rp-pacing--value { display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+/* the free room goes above the number and below the stats, never between them */
+.rp-pacing--value { margin-top: auto; }
+.rp-stats { margin-bottom: auto; }
 .rp-pacing--power { font-size: var(--num); font-weight: 800; line-height: .9; letter-spacing: -.02em; }
-.rp-pacing--unit { color: var(--muted); font-size: calc(var(--st) + 1px); white-space: nowrap; }
+/* the unit sits on the status line, top right, so the number has the whole width: up to 1999 W */
+.rp-pacing--unit { position: absolute; top: var(--py); right: var(--px); color: var(--muted); font-size: calc(var(--st) + 1px); line-height: calc(var(--st) * 1.4); white-space: nowrap; }
 pacing-box:is([data-zone="in"], [data-zone="near"], [data-zone="out"]) :is(.rp-pacing--status, .rp-pacing--power) { color: var(--c); }
 pacing-box[data-zone="none"] .rp-gauge { visibility: hidden; }
 /* free ride: no gauge, the number sits in the middle */
