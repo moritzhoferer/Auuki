@@ -213,9 +213,51 @@ def test_pin_change_logs_out_other_devices(tmp_path):
     phone = make_client(tmp_path)
     assert phone.post("/api/session", json={"rider": me["id"], "pin": "1234"}).status_code == 200
 
-    assert laptop.patch("/api/me", json={"pin": "5678"}).status_code == 200
+    assert laptop.put("/api/me/pin", json={"current": "1234", "pin": "5678"}).status_code == 200
     assert laptop.get("/api/me").status_code == 200
     assert phone.get("/api/me").status_code == 401
+
+
+def test_setting_a_first_pin_needs_no_current_pin(tmp_path):
+    client = make_client(tmp_path)
+    rider(client)
+    response = client.put("/api/me/pin", json={"pin": "1234"})
+    assert response.status_code == 200
+    assert response.json()["hasPin"] is True
+
+
+def test_changing_or_removing_the_pin_needs_the_current_pin(tmp_path):
+    client = make_client(tmp_path)
+    me = rider(client, pin="1234")
+    assert client.put("/api/me/pin", json={"pin": "5678"}).status_code == 403
+    assert client.put("/api/me/pin", json={"current": "0000", "pin": "5678"}).status_code == 403
+    assert client.request("DELETE", "/api/me/pin", json={}).status_code == 403
+    assert client.request("DELETE", "/api/me/pin", json={"current": "0000"}).status_code == 403
+    # the session alone can't sneak it in through the profile either
+    client.patch("/api/me", json={"pin": ""})
+    assert client.get("/api/me").json()["hasPin"] is True
+
+    response = client.request("DELETE", "/api/me/pin", json={"current": "1234"})
+    assert response.status_code == 200
+    assert response.json()["hasPin"] is False
+    assert client.post("/api/session", json={"rider": me["id"]}).status_code == 200
+
+
+def test_wrong_current_pins_lock_like_logins(tmp_path):
+    client = make_client(tmp_path)
+    rider(client, pin="1234")
+    for _ in range(5):
+        assert client.request("DELETE", "/api/me/pin", json={"current": "0000"}).status_code == 403
+    assert client.request("DELETE", "/api/me/pin", json={"current": "1234"}).status_code == 429
+
+
+def test_deleting_a_rider_with_a_pin_needs_the_pin(tmp_path):
+    client = make_client(tmp_path)
+    rider(client, pin="1234")
+    assert client.delete("/api/me").status_code == 403
+    assert client.request("DELETE", "/api/me", json={"current": "0000"}).status_code == 403
+    assert client.request("DELETE", "/api/me", json={"current": "1234"}).status_code == 200
+    assert client.get("/api/riders").json() == []
 
 
 def test_log_out_everywhere(tmp_path):
@@ -267,7 +309,8 @@ def test_change_profile(tmp_path):
     client = make_client(tmp_path)
     rider(client, pin="1234")
     me = client.patch("/api/me", json={"name": "Mo", "ftp": 301, "weight": 71.5, "pin": ""}).json()
-    assert (me["name"], me["ftp"], me["weight"], me["hasPin"]) == ("Mo", 301, 71.5, False)
+    # the PIN only changes through /api/me/pin, with the current PIN
+    assert (me["name"], me["ftp"], me["weight"], me["hasPin"]) == ("Mo", 301, 71.5, True)
     assert client.patch("/api/me", json={"ftp": 5}).status_code == 422
 
 

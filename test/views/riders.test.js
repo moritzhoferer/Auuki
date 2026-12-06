@@ -84,3 +84,79 @@ describe('<rider-picker> and <rider-pin>', () => {
         expect($pin.querySelector('input[name="pin"]').value).toBe('');
     });
 });
+
+describe('PIN settings', () => {
+    async function mountSettings(rider) {
+        document.body.innerHTML = `<rider-pin-settings></rider-pin-settings><rider-delete></rider-delete>
+            <dialog><h2></h2><rider-pin-change></rider-pin-change></dialog>`;
+        xf.dispatch('db:rider', {rider});
+        await frame();
+        return {
+            $settings: document.querySelector('rider-pin-settings'),
+            $delete: document.querySelector('rider-delete'),
+            $change: document.querySelector('rider-pin-change'),
+        };
+    }
+    const submit = ($el) => $el.querySelector('form').dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+    const fill = ($el, values) => Object.entries(values).forEach(([k, v]) => { $el.querySelector(`input[name="${k}"]`).value = v; });
+
+    test('without a PIN only Set PIN is offered and needs no current PIN', async () => {
+        const pins = record('ui:rider:pin');
+        const { $settings, $change } = await mountSettings({name: 'Demo', hasPin: false});
+
+        expect($settings.querySelector('[data-pin="remove"]')).toBeNull();
+        $settings.querySelector('[data-pin="set"]').click();
+        expect($change.querySelector('input[name="current"]')).toBeNull();
+
+        fill($change, {pin: '1234', repeat: '1234'});
+        submit($change);
+        expect(pins.at(-1)).toEqual({mode: 'set', current: undefined, pin: '1234'});
+    });
+
+    test('removing the PIN asks for the current PIN', async () => {
+        const pins = record('ui:rider:pin');
+        const { $settings, $change } = await mountSettings({name: 'Demo', hasPin: true});
+
+        $settings.querySelector('[data-pin="remove"]').click();
+        expect(document.querySelector('dialog h2').textContent).toBe('Remove PIN');
+        expect($change.querySelector('input[name="pin"]')).toBeNull();
+
+        fill($change, {current: '1234'});
+        submit($change);
+        expect(pins.at(-1)).toEqual({mode: 'remove', current: '1234', pin: undefined});
+    });
+
+    test('new PINs that differ are not sent', async () => {
+        const pins = record('ui:rider:pin');
+        const { $settings, $change } = await mountSettings({name: 'Demo', hasPin: true});
+
+        $settings.querySelector('[data-pin="change"]').click();
+        fill($change, {current: '1234', pin: '5678', repeat: '5679'});
+        submit($change);
+
+        expect(pins).toHaveLength(0);
+        expect($change.querySelector('.form-error').hidden).toBe(false);
+    });
+
+    test('a wrong current PIN shows the error and clears the field', async () => {
+        const { $settings, $change } = await mountSettings({name: 'Demo', hasPin: true});
+
+        $settings.querySelector('[data-pin="remove"]').click();
+        fill($change, {current: '0000'});
+        xf.dispatch('rider:pin-failed', 'Wrong PIN');
+
+        expect($change.querySelector('.form-error').textContent).toBe('Wrong PIN');
+        expect($change.querySelector('input[name="current"]').value).toBe('');
+    });
+
+    test('deleting a rider with a PIN goes through the PIN sheet', async () => {
+        const pins = record('ui:rider:pin');
+        const { $delete, $change } = await mountSettings({name: 'Demo', hasPin: true});
+
+        expect($delete.querySelector('confirm-button')).toBeNull();
+        $delete.querySelector('[data-pin="delete"]').click();
+        fill($change, {current: '1234'});
+        submit($change);
+        expect(pins.at(-1)).toEqual({mode: 'delete', current: '1234', pin: undefined});
+    });
+});

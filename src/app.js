@@ -147,13 +147,29 @@ xf.sub('ui:rider:update', async (changes) => {
     }
 });
 
-xf.sub('ui:rider:delete', async () => {
+// {mode: set | change | remove | delete, current, pin} from the PIN sheet; errors stay in the sheet
+xf.sub('ui:rider:pin', async ({mode, current, pin}) => {
+    if(equals(mode, 'delete')) return deleteRider(current);
+    const removing = equals(mode, 'remove');
+    const result = removing ? await server.removePin(current) : await server.setPin(pin, current);
+    if(!result.ok) return xf.dispatch('rider:pin-failed', errorText(result.error));
+    setRider(result.data);
+    xf.dispatch('ui:sheet', '');
+    notice(removing ? 'PIN removed.' : 'PIN saved. Other devices need to log in again.');
+});
+
+xf.sub('ui:rider:delete', () => deleteRider());
+
+async function deleteRider(current) {
     if(hasRide()) return notice(finishFirst);
-    const result = await server.deleteMe();
-    if(!result.ok) return notice(errorText(result.error));
+    const result = await server.deleteMe(current);
+    if(!result.ok) {
+        return current === undefined ? notice(errorText(result.error)) : xf.dispatch('rider:pin-failed', errorText(result.error));
+    }
+    xf.dispatch('ui:sheet', '');
     db.rider = null;
     await showRiders();
-});
+}
 
 xf.sub('server:logged-out', async () => {
     // never interrupt a ride: the save keeps the ride locally if needed
