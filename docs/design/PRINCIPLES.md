@@ -45,11 +45,11 @@ it never scales a component in between.
 
 | Component | Steps (rows) | Key size per step |
 |---|---|---|
-| Pacing box | S 3 · M 4 · L 6 · XL 8 | 3 s power 72 · 104 · 160 · 240 px |
-| Field tile | S 1 · M 2 | value 24 · 52 px |
+| Pacing box | S 3 · M 4 · L 5 · XL 7 | 3 s power 72 · 104 · 148 · 240 px; each step is the fewest rows its content fits in, and is used only when the column fits 1999 W (192 · 264 · 360 · 580 px; the unit sits on the status line) |
+| Field tile | S 1 · M 2 | value 24 · 52 px; room for five characters (M at least 164 px wide). Distance keeps to five: 99.99, 999.9, 9999 |
 | Interval | 2 | countdown 52 px (narrow, with "next" line) · 64 px (wide) |
 | Up next | 1 | wide only; in narrow it is a line in the interval block |
-| Workout profile | 1 · 2 · 3 | never higher than 3 rows |
+| Workout profile | 1 · 2 · 3 · 4 | 4 only in narrow, for a row nothing else can use |
 
 ## 6. The ride screen never scrolls
 
@@ -58,15 +58,21 @@ The layout is chosen from the number of rows that fit:
 
 **Narrow (one column, < 700 px)**, top to bottom:
 1. interval, 2 rows (with the next interval as a line)
-2. pacing box: the biggest step that still leaves room for the rest
+2. pacing box, S to start with
 3. fields from connected sensors, small, 3 per row at 400 px
-4. profile, 1 row; 2 rows if one is left over
+4. profile, 1 row
+
+Spare rows then go, in this order, to: pacing M, profile 2 rows, ride totals (avg power,
+energy, distance, speed) after the sensor fields, pacing L, profile 3 rows, pacing XL.
+A row still left after that goes to the profile (up to 4 rows).
+So a tall phone shows more fields and a readable profile instead of one huge number.
 
 **Wide (two columns, ≥ 700 px)**:
-- left: interval (2 rows) + the biggest pacing step that fits the height
+- left: interval (2 rows) + the biggest pacing step that fits the height; a row left
+  under the pacing box goes to the interval (3 rows), never inside the box
 - right: up next (1 row), fields, profile (2 rows, 3 if one is left over)
-- fields: medium if they fit, otherwise small. On wide screens, ride totals (avg power,
-  energy, distance, speed) join the sensor fields when there are rows to spare.
+- fields: medium if they fit, otherwise small. Ride totals join the sensor fields when
+  there are rows to spare.
 
 Leftover space is less than one row and goes to the bottom. It is never spread between tiles.
 
