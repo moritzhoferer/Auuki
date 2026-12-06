@@ -50,10 +50,18 @@ class Login(BaseModel):
 
 class RiderChanges(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=30)
-    # "" removes the PIN
-    pin: str | None = Field(default=None, pattern=r"^(\d{4,8})?$")
     ftp: int | None = Field(default=None, ge=50, le=700)
     weight: float | None = Field(default=None, ge=25, le=250)
+
+
+class NewPin(BaseModel):
+    pin: str = Field(pattern=PIN)
+    # the PIN set now; needed when there is one
+    current: str | None = None
+
+
+class CurrentPin(BaseModel):
+    current: str | None = None
 
 
 class BodySource(BaseModel):
@@ -175,20 +183,43 @@ def create_app(
         return store.public(rider)
 
     @app.patch("/api/me")
-    async def change_me(body: RiderChanges, request: Request, response: Response,
-                        rider: dict = Depends(current_rider)):
+    async def change_me(body: RiderChanges, rider: dict = Depends(current_rider)):
         changes = body.model_dump(exclude_none=True)
         if "name" in changes:
             changes["name"] = changes["name"].strip()
-        if "pin" not in changes:
-            return store.public(store.update(rider["id"], **changes))
+        return store.public(store.update(rider["id"], **changes))
+
+    def require_pin(rider: dict, pin: str | None) -> None:
+        """A session alone can't change or remove the PIN or delete the rider: the
+        PIN must be typed again. Wrong tries count toward the same lock as logins."""
+        try:
+            ok = store.verify_pin(rider, pin)
+        except PermissionError:
+            raise ApiError(429, "TOO_MANY_TRIES")
+        if not ok:
+            raise ApiError(403, "WRONG_PIN")
+
+    def set_pin(request: Request, response: Response, rider: dict, pin: str | None) -> dict:
         # a new or removed PIN logs out every other device; this one gets a fresh cookie
-        changes["pin"] = hash_pin(changes["pin"]) if changes["pin"] else None
-        store.update(rider["id"], **changes)
+        store.update(rider["id"], pin=hash_pin(pin) if pin else None)
         return start_session(request, response, store.end_sessions(rider["id"]))
 
+    @app.put("/api/me/pin")
+    async def change_pin(body: NewPin, request: Request, response: Response,
+                         rider: dict = Depends(current_rider)):
+        require_pin(rider, body.current)
+        return set_pin(request, response, rider, body.pin)
+
+    @app.delete("/api/me/pin")
+    async def remove_pin(body: CurrentPin, request: Request, response: Response,
+                         rider: dict = Depends(current_rider)):
+        require_pin(rider, body.current)
+        return set_pin(request, response, rider, None)
+
     @app.delete("/api/me")
-    async def delete_me(response: Response, rider: dict = Depends(current_rider)):
+    async def delete_me(response: Response, body: CurrentPin | None = None,
+                        rider: dict = Depends(current_rider)):
+        require_pin(rider, body.current if body else None)
         garmin.disconnect(rider["id"])
         store.delete(rider["id"])
         response.delete_cookie(COOKIE)

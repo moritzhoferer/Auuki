@@ -468,17 +468,14 @@ class RiderChip extends UIView {
 
 customElements.define('rider-chip', RiderChip);
 
-// <rider-profile-form>  name and PIN in settings
+// <rider-profile-form>  the name in settings; the PIN has its own row below
 class RiderProfileForm extends UIView {
     props() { return ['rider']; }
     config() {
         this.addEventListener('submit', (e) => {
             e.preventDefault();
-            const { name, pin, removePin } = formData(e.target);
-            const changes = {name: name.trim()};
-            if(removePin) changes.pin = '';
-            else if(pin) changes.pin = pin;
-            xf.dispatch('ui:rider:update', changes);
+            const { name } = formData(e.target);
+            xf.dispatch('ui:rider:update', {name: name.trim()});
         }, this.signal);
         this.on('rider:saved', () => {
             const $saved = this.querySelector('.saved');
@@ -489,14 +486,123 @@ class RiderProfileForm extends UIView {
         const rider = this.data.rider ?? {};
         this.innerHTML = `<form class="stack">
             <label class="field"><span>Name</span><input name="name" required maxlength="30" value="${html(rider.name ?? '')}"></label>
-            ${pinField(rider.hasPin ? 'New PIN' : 'PIN (optional)', rider.hasPin ? 'Leave empty to keep your PIN.' : '4 to 8 digits.')}
-            ${rider.hasPin ? `<label class="check"><input type="checkbox" name="removePin"> Remove my PIN</label>` : ''}
             <div class="row"><button class="btn" type="submit">Save</button><span class="saved muted" role="status" ${this.saved ? '' : 'hidden'}>Saved</span></div>
         </form>`;
     }
 }
 
 customElements.define('rider-profile-form', RiderProfileForm);
+
+// <rider-pin-settings>  the PIN row in settings: set one, or change or remove it
+class RiderPinSettings extends UIView {
+    props() { return ['rider']; }
+    config() {
+        this.addEventListener('click', (e) => {
+            const mode = e.target.closest('[data-pin]')?.dataset.pin;
+            if(mode) xf.dispatch('rider:pin-dialog', mode);
+        }, this.signal);
+    }
+    render() {
+        const hasPin = this.data.rider?.hasPin ?? false;
+        this.innerHTML = statusRow({iconName: 'lock', label: 'PIN', on: hasPin,
+            status: hasPin ? 'Needed to log in' : 'Anyone here can log in as you',
+            action: hasPin
+                ? `<button class="btn btn--ghost" type="button" data-pin="change" aria-label="Change PIN">Change</button>
+                   <button class="btn btn--ghost" type="button" data-pin="remove" aria-label="Remove PIN">Remove</button>`
+                : `<button class="btn" type="button" data-pin="set">Set PIN</button>`});
+    }
+}
+
+customElements.define('rider-pin-settings', RiderPinSettings);
+
+// <rider-delete>  with a PIN, deleting asks for it in the PIN sheet; without, press twice
+class RiderDelete extends UIView {
+    props() { return ['rider']; }
+    config() {
+        this.addEventListener('click', (e) => {
+            if(e.target.closest('[data-pin="delete"]')) xf.dispatch('rider:pin-dialog', 'delete');
+        }, this.signal);
+    }
+    render() {
+        const hasPin = this.data.rider?.hasPin ?? false;
+        if(equals(this.hasPin, hasPin) && this.firstElementChild) return;
+        this.hasPin = hasPin;
+        this.innerHTML = hasPin
+            ? `<button class="btn btn--danger-ghost" type="button" data-pin="delete">Delete this rider</button>`
+            : `<confirm-button action="rider:delete" label="Delete this rider" confirm="Press again: deletes the rider and all rides"></confirm-button>`;
+    }
+}
+
+customElements.define('rider-delete', RiderDelete);
+
+//
+// <rider-pin-change>  the form in the pin-change sheet. Changing or removing the PIN
+// and deleting the rider need the current PIN: being logged in on this device isn't enough.
+//
+const pinModes = {
+    set:    {title: 'Set a PIN',    submit: 'Set PIN',      current: false, next: true},
+    change: {title: 'Change PIN',   submit: 'Change PIN',   current: true,  next: true},
+    remove: {title: 'Remove PIN',   submit: 'Remove PIN',   current: true,  next: false, danger: true},
+    delete: {title: 'Delete rider', submit: 'Delete rider', current: true,  next: false, danger: true},
+};
+
+const pinInput = (name, label, autocomplete, help = '') =>
+    `<label class="field"><span>${label}</span>
+        <input name="${name}" type="password" inputmode="numeric" autocomplete="${autocomplete}" required pattern="\\d{4,8}" maxlength="8">
+        ${help ? `<small class="muted">${help}</small>` : ''}</label>`;
+
+class RiderPinChange extends UIView {
+    props() { return ['rider']; }
+    config() {
+        this.mode = 'set';
+        this.on('rider:pin-dialog', (mode) => this.open(mode));
+        this.on('rider:pin-failed', (error) => {
+            const $form = this.querySelector('form');
+            if(!$form) return;
+            setBusy($form, false);
+            showError($form, error);
+            const $current = $form.querySelector('input[name="current"]');
+            if($current) { $current.value = ''; $current.focus(); }
+        });
+        // forget the typed PINs once the sheet closes
+        this.on('db:sheet', (sheet) => {
+            if(!equals(sheet, 'pin-change')) this.querySelector('form')?.reset();
+        });
+        this.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const { current, pin, repeat } = formData(e.target);
+            if(pinModes[this.mode].next && !equals(pin, repeat)) {
+                return showError(e.target, "The new PINs don't match.");
+            }
+            showError(e.target, '');
+            setBusy(e.target, true, 'Checking…');
+            xf.dispatch('ui:rider:pin', {mode: this.mode, current, pin});
+        }, this.signal);
+    }
+    open(mode) {
+        this.mode = mode;
+        this.render();
+        xf.dispatch('ui:sheet', 'pin-change');
+        this.querySelector('input')?.focus();
+    }
+    render() {
+        const mode = pinModes[this.mode];
+        const name = html(this.data.rider?.name ?? '');
+        const $title = this.closest('dialog')?.querySelector('h2');
+        if($title) $title.textContent = mode.title;
+        this.innerHTML = `<form class="pin-form">
+            ${equals(this.mode, 'delete') ? `<p>This deletes ${name} and all their rides. It can't be undone.</p>` : ''}
+            ${equals(this.mode, 'remove') ? `<p class="muted">Anyone who can open Auuki here can then log in as ${name}.</p>` : ''}
+            ${mode.current ? pinInput('current', 'Current PIN', 'current-password') : ''}
+            ${mode.next ? pinInput('pin', 'New PIN', 'new-password', '4 to 8 digits.') + pinInput('repeat', 'Repeat new PIN', 'new-password') : ''}
+            ${mode.next && this.data.rider?.hasPin ? '<p class="muted">Other devices logged in as you will need the new PIN.</p>' : ''}
+            <p class="form-error" role="alert" hidden></p>
+            <button class="btn ${mode.danger ? 'btn--danger' : 'btn--primary'}" type="submit">${mode.submit}</button>
+        </form>`;
+    }
+}
+
+customElements.define('rider-pin-change', RiderPinChange);
 
 // <confirm-button action="rider:delete" label="Delete rider" confirm="Press again to delete">
 class ConfirmButton extends HTMLElement {

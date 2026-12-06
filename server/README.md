@@ -88,7 +88,9 @@ All JSON. Errors are `{"error": {"message": CODE}}`.
 | `POST /api/session` `{riderId, pin?}` | Log in. 403 `WRONG_PIN`, 429 `TOO_MANY_TRIES` (every 5 wrong PINs lock for 1 min, doubling each round, max 1 h) |
 | `DELETE /api/session` | Log out |
 | `DELETE /api/sessions` | Log out on every device |
-| `GET / PATCH / DELETE /api/me` | Current rider `{id, name, hasPin, ftp, weight, bodySource, bodySyncedAt, intervals:{connected, athleteId}, garmin:{connected}}`. PATCH: `name, pin, removePin, ftp, weight` |
+| `GET / PATCH / DELETE /api/me` | Current rider `{id, name, hasPin, ftp, weight, bodySource, bodySyncedAt, intervals:{connected, athleteId}, garmin:{connected}}`. PATCH: `name, ftp, weight`. DELETE `{current?}` deletes the rider and all rides; needs the PIN if one is set (403 `WRONG_PIN`, 429 `TOO_MANY_TRIES`, counted with logins) |
+| `PUT /api/me/pin` `{pin, current?}` | Set or change the PIN; `current` is needed when one is set. Logs out every other device |
+| `DELETE /api/me/pin` `{current}` | Remove the PIN. Logs out every other device |
 | `PUT /api/me/intervals` `{apiKey, athleteId}` | Check the key and save it. Returns `{me, athlete:{ftp, weight}}` |
 | `GET /api/me/intervals/events?oldest&newest` | Planned workouts with `workout_file_base64` |
 | `DELETE /api/me/intervals` | Forget the key |

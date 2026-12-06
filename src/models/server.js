@@ -43,7 +43,10 @@ const server = Object.freeze({
     logoutAll:       ()             => request('DELETE', '/sessions'),
     me:              ()             => request('GET', '/me'),
     updateMe:        (changes)      => request('PATCH', '/me', changes),
-    deleteMe:        ()             => request('DELETE', '/me'),
+    // current: the PIN set now, needed when there is one
+    deleteMe:        (current)      => request('DELETE', '/me', current ? {current} : {}),
+    setPin:          (pin, current) => request('PUT', '/me/pin', current ? {pin, current} : {pin}),
+    removePin:       (current)      => request('DELETE', '/me/pin', {current}),
 
     connectIntervals:    (apiKey, athleteId) => request('PUT', '/me/intervals', {apiKey, athleteId: athleteId || '0'}),
     disconnectIntervals: ()                  => request('DELETE', '/me/intervals'),

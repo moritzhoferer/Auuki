@@ -171,14 +171,20 @@ class Store:
         rider = self.get(rider_id)
         if rider is None:
             return None
+        return rider if self.verify_pin(rider, pin) else None
+
+    def verify_pin(self, rider: dict, pin: str | None) -> bool:
+        """True if the PIN fits or none is set. Wrong PINs count toward the lock;
+        raises PermissionError while locked."""
+        rider_id = rider["id"]
         if not rider.get("pin"):
-            return rider
+            return True
         if self.locked_for(rider_id) > 0:
             raise PermissionError("locked")
         if pin and check_pin(pin, rider["pin"]):
             with self.lock:
                 self._clear_failures(rider_id)
-            return rider
+            return True
         with self.lock:
             failures = self._failures()
             entry = failures.get(rider_id, {"count": 0, "until": 0})
@@ -189,7 +195,7 @@ class Store:
                 entry["until"] = time.time() + lock
             failures[rider_id] = entry
             _write_json(self._failures_path, failures)
-        return None
+        return False
 
     # --- wrong-PIN counters, kept in DATA_DIR so a restart doesn't reset them -------
 

@@ -263,10 +263,11 @@
                 <section class="card stack" aria-labelledby="settings-profile">
                     <h2 id="settings-profile" class="panel--title">Profile</h2>
                     <rider-profile-form></rider-profile-form>
+                    <rider-pin-settings></rider-pin-settings>
                     <div class="row" data-when="stopped">
                         <button class="btn" data-action="rider:switch">Switch rider</button>
                         <confirm-button action="rider:logout-all" label="Log out everywhere" confirm="Press again: logs this rider out on every device"></confirm-button>
-                        <confirm-button action="rider:delete" label="Delete this rider" confirm="Press again: deletes the rider and all rides"></confirm-button>
+                        <rider-delete></rider-delete>
                     </div>
                     <div class="note note--info" data-when="riding">
                         <svg class="icon" aria-hidden="true"><use href="#icon-info"></use></svg>
@@ -349,6 +350,13 @@
                 <button class="btn btn--icon btn--ghost" data-action="sheet" data-param="" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button>
             </header>
             <rider-pin></rider-pin>
+        </dialog>
+        <dialog class="sheet sheet--pin" data-sheet="pin-change" aria-labelledby="sheet-pin-change-title">
+            <header class="sheet--head">
+                <h2 id="sheet-pin-change-title">PIN</h2>
+                <button class="btn btn--icon btn--ghost" data-action="sheet" data-param="" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button>
+            </header>
+            <rider-pin-change></rider-pin-change>
         </dialog>
         <dialog class="sheet" data-sheet="sensors" aria-labelledby="sheet-sensors-title">
             <header class="sheet--head">

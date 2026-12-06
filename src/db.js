@@ -104,7 +104,7 @@ let db = {
 
     // App
     screen: 'loading',   // loading | riders | setup | start | library | ready | ride | summary | settings | editor
-    sheet: '',           // '' | sensors | finish | pin
+    sheet: '',           // '' | sensors | finish | pin | pin-change
     rideKind: 'workout', // workout | free
     notice: '',
     unsavedElapsed: null,  // moving time of a stopped ride whose save failed (app.js), for the retry
