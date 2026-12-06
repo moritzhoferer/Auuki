@@ -916,9 +916,8 @@ button.editor--td { cursor: pointer; }
     /* only connected sensors in the bar, the + button lists them all */
     .sensor-status--icon:not([data-status="on"]):not([data-status="connecting"]) { display: none; }
     .app-bar--sensors { margin-left: auto; }
-    /* nothing left of it to divide from unless a sensor is connected */
+    /* shown only while nothing is connected, so there is nothing left of it to divide from */
     .sensor-status--more { padding-left: 0; border-left: none; }
-    .sensor-status--icon:is([data-status="on"], [data-status="connecting"]) ~ .sensor-status--more { padding-left: 14px; border-left: 1px solid var(--border); }
     .choice { min-height: 100px; }
 }
 

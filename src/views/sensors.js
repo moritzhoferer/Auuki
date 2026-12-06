@@ -42,9 +42,12 @@ class SensorBadges extends UIView {
         // and can sit close together
         const on = sensors.filter(s => isConnected(status, s.id)).map(s => s.label);
         const label = `Sensors: ${connectedCount(status)} of ${sensors.length} connected${on.length ? ` (${on.join(', ')})` : ''}`;
+        // the generic sensors icon is only needed while no sensor icon lights up:
+        // once one is connected (or connecting) tapping it opens the same sheet
+        const active = sensors.some(s => ['on', 'connecting'].includes(status[s.id]?.status));
         this.innerHTML = `<button class="sensor-status" data-action="sheet" data-param="sensors" aria-label="${html(label)}">
             ${shown.map(sensor => `<span class="sensor-status--icon" data-status="${status[sensor.id]?.status ?? 'off'}">${icon(sensor.icon)}</span>`).join('')}
-            <span class="sensor-status--more">${icon('sensors')}</span>
+            ${active ? '' : `<span class="sensor-status--more">${icon('sensors')}</span>`}
         </button>`;
     }
 }
