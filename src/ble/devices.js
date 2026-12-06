@@ -2,6 +2,7 @@ import { print, } from '../functions.js';
 import ReactiveConnectable from './reactive-connectable.js';
 import { webBle, } from './web-ble.js';
 import { Device, } from './enums.js';
+import { RiderDevices } from './rider-devices.js';
 
 const controllable = ReactiveConnectable({
     deviceType: Device.controllable,
@@ -49,10 +50,13 @@ const di2 = ReactiveConnectable({
     filter: webBle.filters.di2(),
 });
 
-// export {
-//     controllabe,
-//     heartRateMonitor,
-//     powerMeter,
-//     speedCadenceSensor,
-// };
+// by event prefix, as in models/sensors.js
+const devices = Object.fromEntries([
+    controllable, speedCadenceSensor, speedSensor, heartRateMonitor, powerMeter,
+    moxy, coreTemp, openBikeControl, di2,
+].map(device => [device.getIdentifier(), device]));
+
+RiderDevices({devices}).start();
+
+export { devices };
 
