@@ -34,10 +34,11 @@ ports to the server and don't point the name at your public IP.
   to run it.
 - A machine to build the images on, if the server is small (see step 2).
 - A free account at [duckdns.org](https://www.duckdns.org).
-- On the devices you ride with: Chrome or Edge. Brave works after enabling
-  `brave://flags/#brave-web-bluetooth-api`. Safari on iPhone/iPad has no Web Bluetooth.
-  Optional: for sensors that reconnect on their own after a reload, see
-  [Reconnect sensors automatically](../README.md#reconnect-sensors-automatically-optional).
+- On the devices you ride with: Chrome or Edge (Windows, macOS, Android) work as they
+  are. Brave (setting required), Chrome on Linux (setting required) and optional
+  features such as reconnecting sensors after a reload are listed in
+  [Browser settings](../README.md#browser-settings). Safari, Firefox and every browser
+  on iPhone/iPad have no Web Bluetooth.
 
 ## 1. Prepare the server
 
@@ -149,7 +150,7 @@ its volume.
 | Name doesn't resolve on the network | DNS rebinding protection. Add a local DNS record (step 3). |
 | Caddy can't bind the port | Another service uses it. Free it or set `HTTPS_PORT` (step 1). |
 | Certificate fails in the Caddy log | Wrong `DUCKDNS_API_TOKEN` or `AUUKI_HOST`, or the server has no internet access. |
-| Page loads but sensors can't connect | Browser without Web Bluetooth (Safari, Firefox) or Brave with the flag off. |
+| Page loads but sensors can't connect | Browser without Web Bluetooth (Safari, Firefox, any iPhone/iPad browser), Brave with its flag off, or Chrome on Linux without the experimental flag. See [Browser settings](../README.md#browser-settings). |
 | Sensors don't reconnect after a reload or in a new tab | Optional Chrome setting is off. Enable `chrome://flags/#enable-web-bluetooth-new-permissions-backend` and restart Chrome (see [README](../README.md#reconnect-sensors-automatically-optional)). Sensors connected before logging in, or disconnected by hand, are not saved. |
 | Logged out on every reload | The page isn't on https. Session cookies are https only behind the proxy. |
 

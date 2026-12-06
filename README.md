@@ -98,31 +98,49 @@ The server's endpoints and settings are described in [server/README.md](server/R
 
 ## Supported browsers and trainers
 
-From the original project, still true for this fork:
+Auuki needs Web Bluetooth, so it runs only in Chromium-based browsers:
 
 | Chrome | Edge | Opera | Chrome Android | Samsung Internet | Brave | Firefox | Safari | Safari iOS | Chrome iOS |
 |--------|------|-------|----------------|------------------|-------|---------|--------|------------|------------|
-| yes    | yes  | yes   | yes            | yes              | yes*  | no      | no     | no         | no         |
+| yes    | yes  | yes   | yes            | yes              | yes\*  | no      | no     | no         | no         |
 
-\* Brave needs [Web Bluetooth turned on](https://community.brave.com/t/can-you-enable-web-bluetooth-api-in-brave/522553/2).
-On Linux, the experimental web platform features flag may be needed
-(`chrome://flags/#enable-experimental-web-platform-features`).
+\* only after turning on a setting, see below.
+
+### Browser settings
+
+Most browsers need no change. A few settings are **required** for Bluetooth to work at
+all in some browsers. The others are **optional** and only add a feature. Open the
+address in the browser, set the entry to **Enabled** and restart the browser.
+
+| Setting | Required or optional | Which browsers | What it does |
+|---|---|---|---|
+| `brave://flags/#brave-web-bluetooth-api` | **Required** in Brave | Brave (all platforms) | Turns Web Bluetooth on. Brave ships with it off. |
+| `chrome://flags/#enable-experimental-web-platform-features` | **Required** on Linux | Chrome, Edge, Opera, Brave on Linux | Turns Web Bluetooth on. Not needed on Windows, macOS, ChromeOS or Android. |
+| `chrome://flags/#enable-web-bluetooth-new-permissions-backend` | Optional | Chrome and Edge (`edge://flags/...`) on desktop | Saved sensors reconnect on their own after a reload, in a new tab or at the next login. See below. |
+| `chrome://flags/#enable-experimental-web-platform-features` | Optional (on top of the one above) | Chrome and Edge on desktop | A saved or dropped sensor is noticed as soon as it advertises again. Without it Auuki retries the connection every few seconds, which also works. |
+
+Firefox and Safari (macOS and iOS) have no Web Bluetooth and no setting turns it on.
+Every browser on iPhone and iPad uses Safari's engine, so none of them work there.
 
 ### Reconnect sensors automatically (optional)
 
-Sensors you connect while logged in are saved for your rider in this browser. With one
-Chrome setting they connect again on their own when you reload, open a new tab or log in
-later, as soon as they are in range. You don't have to pick them from the device list again.
+Sensors you connect while logged in are saved for your rider in this browser. With the
+`enable-web-bluetooth-new-permissions-backend` setting on, they connect again on their
+own when you reload, open a new tab or log in later, as soon as they are in range. You
+don't have to pick them from the device list again.
 
 1. Open `chrome://flags/#enable-web-bluetooth-new-permissions-backend`
-   (`edge://flags/...` in Edge) and set it to **Enabled**.
+   (`edge://flags/#enable-web-bluetooth-new-permissions-backend` in Edge) and set it to
+   **Enabled**.
 2. Restart the browser.
 3. Log in and connect your sensors once. From then on they show "Reconnecting…" and
    come back on their own.
 
-This works in Chrome and Edge on desktop. Without the setting, everything else works the
-same and you connect sensors by hand after each reload. A sensor you disconnect by hand
-is forgotten, and switching riders brings in the other rider's sensors.
+Tested in Chrome and Edge on desktop. Other Chromium browsers (Opera, Brave, Chrome
+Android) may have the same setting but are untested. Without it, everything else works
+the same and you connect sensors by hand after each reload. A sensor you disconnect by
+hand is forgotten, and switching riders brings in the other rider's sensors. If the
+setting is off, the browser console shows `getDevices not supported`.
 
 Trainers work over Bluetooth FTMS, Tacx FE-C over BLE or Wahoo CPS, which covers most
 smart trainers since 2020. ANT+ through a USB stick is experimental. See the
