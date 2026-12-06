@@ -890,6 +890,8 @@ button.editor--td { cursor: pointer; }
     h1 { font-size: 1.9rem; }
 
     .start-layout { grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); align-items: start; }
+    /* the sensors panel sits beside the start screen, the sensors icon would repeat it */
+    body[data-screen="start"] .sensor-status--more { display: none; }
 
 
     dialog.sheet {
