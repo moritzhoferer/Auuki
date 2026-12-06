@@ -102,3 +102,17 @@ test('a successful retry clears the error of the failed save', async () => {
     expect(state.screen).toBe('summary');
     expect(state.notice).toBe('');
 });
+
+test('logging in with a PIN closes the PIN sheet', async () => {
+    const state = fresh();
+    xf.create(state);
+    server.me.mockResolvedValue({ok: false, status: 401});
+    xf.dispatch('app:ready');
+    await settle();
+    state.sheet = 'pin';
+    server.login.mockResolvedValueOnce(rider('a'));
+    xf.dispatch('ui:rider:pick', {id: 'a', pin: '1234'});
+    await settle();
+    expect(state.screen).toBe('start');
+    expect(state.sheet).toBe('');
+});
