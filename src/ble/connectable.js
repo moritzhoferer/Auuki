@@ -404,6 +404,35 @@ function Connectable(args = {}) {
         connect({watching: watchAdvertisementsSupported(), requesting: false});
     }
 
+    // a device the browser allowed on an earlier visit (getDevices): connect it once
+    // it is in range, and keep looking for it like after a dropout
+    //
+    // String -> Bool
+    async function connectKnown(deviceId) {
+        if(typeof navigator.bluetooth?.getDevices !== 'function') return false;
+        if(!equals(getStatus(), Status.disconnected) || _reconnecting) return false;
+        const attempt = _attempt;
+        const devices = await navigator.bluetooth.getDevices();
+        const device = devices.find(device => device.id === deviceId);
+        // released while asking, or the rider connected by hand meanwhile
+        if(attempt !== _attempt || !equals(getStatus(), Status.disconnected)) return false;
+        if(!exists(device)) return false;
+        _device = device;
+        _reconnecting = true;
+        reconnect();
+        return true;
+    }
+
+    // stop using the device: disconnect it, or stop looking for it (the rider changed)
+    async function release() {
+        _attempt += 1; // a connect in flight is stale now and lets the link go
+        if(_reconnecting || equals(getStatus(), Status.connecting)) {
+            stopReconnecting();
+            onConnectFail();
+        }
+        await disconnect();
+    }
+
     function stopReconnecting() {
         _reconnecting = false;
         clearTimeout(_retryId);
@@ -739,7 +768,9 @@ function Connectable(args = {}) {
     // expose public methods and properties
     return {
         connect,
+        connectKnown,
         disconnect,
+        release,
         request,
         watch,
         hasService,

@@ -274,6 +274,8 @@ xf.reg('sources:pick', (value, db) => {
     if(id === 'auto') delete pick[metric]; else pick[metric] = id;
     useBestSources(db, pick);
 });
+// the picks of the rider who logged in (ble/rider-devices.js)
+xf.reg('sources:picks', (pick, db) => useBestSources(db, {...pick}));
 for(const sensor of sensors) {
     for(const source of [sensor.ble, sensor.ant].filter(Boolean)) {
         const via = source.startsWith('ant') ? 'ANT+' : 'Bluetooth';

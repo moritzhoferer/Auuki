@@ -240,3 +240,74 @@ describe('Reconnect after a dropout', () => {
         expect(connect.mock.calls.length).toBe(tries);
     });
 });
+
+describe('A sensor allowed on an earlier visit', () => {
+    afterEach(() => {
+        jest.useRealTimers();
+        delete navigator.bluetooth;
+    });
+
+    function advertise(device) {
+        const e = new Event('advertisementreceived');
+        Object.defineProperty(e, 'device', {value: device});
+        device.dispatchEvent(e);
+    }
+
+    test('connects once it is in range', async () => {
+        jest.useFakeTimers();
+        const device = FakeDi2(FakeCharacteristic(uuids.di2Buttons));
+        device.watchAdvertisements = jest.fn(async () => {});
+        navigator.bluetooth = {getDevices: async () => [device]};
+        const onConnected = jest.fn();
+        const sensor = Connectable({onConnected});
+
+        expect(await sensor.connectKnown('di2')).toBe(true);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(sensor.isReconnecting()).toBe(true);
+        expect(device.watchAdvertisements).toHaveBeenCalledTimes(1);
+
+        advertise(device);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(onConnected).toHaveBeenCalledTimes(1);
+        expect(sensor.getId()).toBe('di2');
+    });
+
+    test('a device the browser forgot is not looked for', async () => {
+        navigator.bluetooth = {getDevices: async () => []};
+        const sensor = Connectable();
+        expect(await sensor.connectKnown('di2')).toBe(false);
+        expect(sensor.isReconnecting()).toBe(false);
+    });
+
+    test('release stops looking and reports the sensor off', async () => {
+        jest.useFakeTimers();
+        const device = FakeDi2(FakeCharacteristic(uuids.di2Buttons));
+        device.watchAdvertisements = jest.fn(async () => {});
+        navigator.bluetooth = {getDevices: async () => [device]};
+        const onConnectFail = jest.fn();
+        const onConnected = jest.fn();
+        const sensor = Connectable({onConnected, onConnectFail});
+
+        await sensor.connectKnown('di2');
+        await jest.advanceTimersByTimeAsync(0);
+        await sensor.release();
+        expect(sensor.isReconnecting()).toBe(false);
+        expect(onConnectFail).toHaveBeenCalled();
+
+        advertise(device);
+        await jest.advanceTimersByTimeAsync(120 * 1000);
+        expect(onConnected).not.toHaveBeenCalled();
+        expect(device.gatt.connected).toBe(false);
+    });
+
+    test('release disconnects a connected sensor', async () => {
+        const device = FakeDi2(FakeCharacteristic(uuids.di2Buttons));
+        const onDisconnect = jest.fn();
+        const sensor = Connectable({device, onDisconnect});
+        await sensor.connect();
+        await sensor.release();
+        expect(device.gatt.connected).toBe(false);
+        expect(sensor.isConnected()).toBe(false);
+        expect(onDisconnect).toHaveBeenCalledTimes(1);
+    });
+});

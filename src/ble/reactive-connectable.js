@@ -146,6 +146,8 @@ function ReactiveConnectable(args = {}) {
 
     async function onSwitch() {
         if(connectable.isConnected()) {
+            // disconnected by hand: the rider doesn't want it back automatically
+            xf.dispatch(`${getIdentifier()}:forget`);
             connectable.disconnect();
         } else {
             connectable.connect({requesting: true});
