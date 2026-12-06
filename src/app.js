@@ -53,6 +53,8 @@ async function start() {
 }
 
 function openRideOrStart() {
+    // like ui:screen: a new screen closes the sheet it came from (the login PIN)
+    db.sheet = '';
     db.screen = hasRide() ? 'ride' : 'start';
     if(db.unsavedElapsed != null) xf.dispatch('ui:sheet', 'finish');
 }
