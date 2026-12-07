@@ -5,7 +5,7 @@
 import { stepWindow, toWindow, windowLabel, RollingPower } from '../../src/models/power-window.js';
 
 describe('Power Window', () => {
-    test('uses PowerAvg from the step when given', () => {
+    test('uses the step poweravg when set', () => {
         expect(stepWindow({duration: 60}, {duration: 60, poweravg: 3})).toBe(3);
         expect(stepWindow({duration: 20}, {duration: 20, poweravg: 30})).toBe(30);
         expect(stepWindow({duration: 600}, {duration: 600, poweravg: 0})).toBe(0);
@@ -72,7 +72,7 @@ describe('PowerWindow controller', () => {
         expect(pw.window).toBe(10);
 
         set('intervalIndex', 1);
-        expect(pw.window).toBe(30);   // PowerAvg from the file
+        expect(pw.window).toBe(30);   // the step's poweravg
 
         set('intervalIndex', 2);
         expect(pw.window).toBe(3);    // under 30s
@@ -97,7 +97,7 @@ describe('PowerWindow controller', () => {
         expect(values.at(-1)).toBe(250);
     });
 
-    test('PowerAvg 0 shows instant power', () => {
+    test('poweravg 0 shows instant power', () => {
         set('workout', {intervals: [{duration: 60, steps: [{duration: 60, power: 1, poweravg: 0}]}]});
         set('intervalIndex', 0);
         expect(pw.window).toBe(0);

@@ -7,8 +7,8 @@ import { xf, exists, equals } from '../functions.js';
 // and computes that rolling average.
 //
 // During a workout:
-//   1. the step's PowerAvg from the workout file, if it has one
-//      (seconds, 0 or 1 = instant power),
+//   1. the step's `poweravg`, if set (seconds, 0 or 1 = instant power;
+//      no workout format sets it yet),
 //   2. else 3 s when the interval is shorter than 30 s,
 //   3. else 10 s.
 //
