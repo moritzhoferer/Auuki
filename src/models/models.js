@@ -13,6 +13,7 @@ import { zwo } from '../workouts/zwo.js';
 import { fileHandler } from '../file.js';
 import { Model as Cycling } from '../physics.js';
 import { fit } from '../fit/fit.js';
+import { PowerWindow } from './power-window.js';
 import { tyreById, defaultTyre, circumference } from './tyres.js';
 
 import { Device, Status, ControlMode, } from '../ble/enums.js';
@@ -1384,6 +1385,7 @@ const virtualGear = new VirtualGear({prop: 'virtualGear'});
 
 const power1s = new PropInterval({prop: 'db:power', effect: 'power1s', interval: 1000});
 const power3s = new RollingInterval({prop: 'db:power', effect: 'power3s', interval: 1000, window: 3});
+const powerWindow = new PowerWindow();
 const powerInZone = new PowerInZone({ftpModel: ftp});
 
 const workout = new Workout({prop: 'workout'});
@@ -1404,6 +1406,7 @@ let models = {
 
     power1s,
     power3s,
+    powerWindow,
     powerLap,
     powerAvg,
     powerInZone,

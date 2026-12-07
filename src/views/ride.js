@@ -9,6 +9,7 @@ import {
 import { availableFields } from '../models/fields.js';
 import { rideLayout } from '../models/layout.js';
 import { trainerLocked } from '../models/sensors.js';
+import { windowLabel } from '../models/power-window.js';
 
 //
 // The ride screen. <ride-grid> places the same parts on the row grid in one
@@ -123,25 +124,29 @@ function statusKey(status) {
 
 //
 // <pacing-box>
-// status line, big 3 s power and the range gauge
+// status line, big power and the range gauge. The power is averaged over the
+// step's window (see models/power-window.js), shown next to the unit.
 //
 class PacingBox extends RideView {
     props() {
-        return ['power3s', 'powerLap', 'powerTargetRange', 'powerTolerance', 'ftp', 'watchStatus'];
+        return ['powerDisplay', 'powerWindow', 'powerLap', 'powerTargetRange', 'powerTolerance', 'ftp', 'watchStatus'];
     }
     config() {
         this.$status  = this.querySelector('.rp-pacing--status');
         this.$power   = this.querySelector('.rp-pacing--power');
+        this.$unit    = this.querySelector('.rp-pacing--unit');
         this.$low     = this.querySelector('.rp-gauge--low');
         this.$high    = this.querySelector('.rp-gauge--high');
         this.$needle  = this.querySelector('.rp-gauge--needle');
         this.$avg     = this.querySelector('.rp-gauge--avg');
     }
     render() {
-        const { power3s = 0, powerLap = 0, powerTargetRange, powerTolerance = 7, ftp = 0, watchStatus } = this.data;
-        const power = Math.round(power3s);
+        const { powerDisplay = 0, powerWindow = 10, powerLap = 0, powerTargetRange, powerTolerance = 7, ftp = 0, watchStatus } = this.data;
+        const power = Math.round(powerDisplay);
+        const label = windowLabel(powerWindow);
 
         this.$power.textContent = power;
+        if(this.$unit) this.$unit.textContent = `W · ${label}`;
 
         // neutral until the ride starts, and again after stop
         if(!hasRange(powerTargetRange) || equals(watchStatus ?? 'stopped', 'stopped')) {

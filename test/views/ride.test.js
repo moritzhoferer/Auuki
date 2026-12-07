@@ -21,6 +21,7 @@ describe('<pacing-box>', () => {
             <pacing-box data-zone="none">
                 <div class="rp-pacing--status"></div>
                 <span class="rp-pacing--power"></span>
+                <span class="rp-pacing--unit"></span>
                 <span class="rp-gauge--low"></span><span class="rp-gauge--high"></span>
                 <div class="rp-gauge--needle"></div>
                 <div class="rp-gauge--avg"></div>
@@ -29,7 +30,7 @@ describe('<pacing-box>', () => {
     });
 
     test('neutral without a range or while stopped', async () => {
-        setDb({power3s: 270, powerTargetRange: {low: 0, high: 0}, watchStatus: 'started'});
+        setDb({powerDisplay: 270, powerTargetRange: {low: 0, high: 0}, watchStatus: 'started'});
         await frame();
         expect(box.dataset.zone).toBe('none');
         expect(box.querySelector('.rp-pacing--power').textContent).toBe('270');
@@ -45,7 +46,7 @@ describe('<pacing-box>', () => {
         [350, 'out',  '▲ TOO HIGH · ease off',     100],
     ])('%i W is %s', async (power, zone, text, needle) => {
         setDb({ftp: 295, powerTolerance: 7, powerTargetRange: {low: 265, high: 275},
-               watchStatus: 'started', powerLap: 0, power3s: power});
+               watchStatus: 'started', powerLap: 0, powerDisplay: power});
         await frame();
         expect(box.dataset.zone).toBe(zone);
         expect(box.querySelector('.rp-pacing--status').textContent).toBe(text);
@@ -56,9 +57,20 @@ describe('<pacing-box>', () => {
         expect(box.querySelector('.rp-gauge--avg').style.display).toBe('none');
     });
 
+    test('unit shows the power averaging', async () => {
+        setDb({powerDisplay: 201.6, powerWindow: 30});
+        await frame();
+        expect(box.querySelector('.rp-pacing--power').textContent).toBe('202');
+        expect(box.querySelector('.rp-pacing--unit').textContent).toBe('W · 30 s');
+
+        setDb({powerWindow: 0});
+        await frame();
+        expect(box.querySelector('.rp-pacing--unit').textContent).toBe('W · instant');
+    });
+
     test('interval average diamond with its own status', async () => {
         setDb({ftp: 295, powerTolerance: 7, powerTargetRange: {low: 265, high: 275},
-               watchStatus: 'started', power3s: 270, powerLap: 250});
+               watchStatus: 'started', powerDisplay: 270, powerLap: 250});
         await frame();
         const avg = box.querySelector('.rp-gauge--avg');
         expect(avg.style.display).toBe('');
