@@ -178,15 +178,16 @@ h1:focus { outline: none; }
 .btn--large { min-height: 56px; font-size: 1.1rem; width: 100%; }
 .btn--icon { width: 44px; padding: 0; }
 .btn--back { padding-left: 8px; }
-/* same shape as the other controls, the accent colour marks it as the main one */
-.btn--play { width: 56px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.btn--play:hover { background: #3a7cf0; }
+/* same shape as the other controls; white instead of a colour marks it as the main one */
+.btn--play { width: 56px; background: var(--text); border-color: var(--text); color: var(--bg); }
+.btn--play:hover { background: #fff; border-color: #fff; }
 .btn--play .icon { width: 24px; height: 24px; }
 
+/* selected toggle (trainer mode): white, no colour, it is a state and not a status */
 .btn[aria-pressed="true"] {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--on-accent);
+    background: var(--text);
+    border-color: var(--text);
+    color: var(--bg);
 }
 
 .segmented { display: flex; gap: 0; }
@@ -674,7 +675,11 @@ ride-grid[data-wide] .rp-interval--countdown { font-size: 64px; }
 .rp-interval--left { color: var(--muted); font-weight: 600; }
 interval-block.final .rp-interval--countdown { color: var(--near); }
 .rp-interval--progress { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
-.rp-interval--progress-bar { height: 100%; width: 0; background: var(--accent-2); transition: width .9s linear; }
+.rp-interval--progress-bar { height: 100%; width: 0; background: var(--text); transition: width .9s linear; }
+/* last 5 s: amber and blinking once a second, the next interval is about to start */
+interval-block.final .rp-interval--progress-bar { background: var(--near); animation: final-blink 1s ease-in-out infinite; }
+@keyframes final-blink { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { interval-block.final .rp-interval--progress-bar { animation: none; } }
 .rp-interval--next { display: none; align-items: baseline; gap: 8px; font-size: .9rem; }
 interval-block[data-next] .rp-interval--next { display: flex; }
 .rp-interval--next .rp-next--what { flex: 1; font-weight: 600; }
@@ -792,7 +797,7 @@ next-interval { display: flex; align-items: baseline; gap: 10px; min-width: 0; f
 .ride-next .rp-next--what, .ride-next .rp-next--target { font-size: 1.05rem; font-weight: 700; }
 .rp-next--what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rp-next--label:not(:empty)::after { content: ' · '; }
-.rp-next--target { color: var(--accent); font-weight: 700; white-space: nowrap; }
+.rp-next--target { color: var(--text); font-weight: 700; white-space: nowrap; }
 .ride-next.final { border-color: var(--near); }
 
 /* profile: 1 to 3 rows, the drawing takes what the times leave */
@@ -801,7 +806,7 @@ ride-profile svg { width: 100%; flex: 1; min-height: 0; display: block; }
 .rp-profile--todo rect { fill: var(--surface-2); }
 /* done: a step above todo, dark enough for the light power line on top */
 .rp-profile--done rect { fill: var(--off); }
-.rp-profile--power { fill: none; stroke: var(--accent-2); stroke-width: 2; }
+.rp-profile--power { fill: none; stroke: var(--text); stroke-width: 2; }
 .rp-profile--now { stroke: var(--text); stroke-width: 2; }
 .rp-profile--times { display: flex; justify-content: space-between; color: var(--muted); font-size: .7rem; line-height: 13px; font-variant-numeric: tabular-nums; }
 

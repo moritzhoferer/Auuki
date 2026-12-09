@@ -7,7 +7,9 @@ other screens use the same units. Reference mockup: `ride-v2/ride-v3-mockup.html
 
 - Each screen has one hero. On the ride screen it is the pacing box (3 s power + range gauge).
 - Green, amber and red only ever mean *in range / near / out*. Everything else is neutral grey
-  and white; blue marks targets (`140 W`) and the recorded power line.
+  and white, including targets (`140 W`), the recorded power line, the play button and the
+  selected trainer mode (white fill, dark text). The interval progress bar turns amber and
+  blinks in the last 5 s before the next interval.
 - Only the hero gets a tinted surface. Other surfaces are plain.
 
 ## 2. One grid: 8 px base, 64 px unit, 8 px gap
