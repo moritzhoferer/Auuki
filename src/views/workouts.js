@@ -45,9 +45,9 @@ function workoutMeta(workout) {
 function workoutCard(workout, ftp, action, {when = '', primary = false, done = null} = {}) {
     const name = workout?.meta?.name || 'Workout';
     const whenText = when ?
-        `<span class="workout-card--when ${when.startsWith('Today') ? 'is-today' : ''}">${html(when)}</span> · ` : '';
+        `<span class="workout-card--when">${html(when)}</span> · ` : '';
     const meta = done ? doneMeta(done, primary) : html(workoutMeta(workout));
-    return `<article class="card workout-card ${primary && !done ? 'card--accent' : ''} ${done ? 'workout-card--done' : ''}">
+    return `<article class="card workout-card ${primary && !done ? 'card--primary' : ''} ${done ? 'workout-card--done' : ''}">
         <header class="workout-card--head">
             <h3 class="workout-card--name">${html(name)}</h3>
             <span class="workout-card--meta">${whenText}${meta}</span>
@@ -92,8 +92,8 @@ class TodayCard extends UIView {
             extra = `<button class="btn btn--ghost" data-action="planned:refresh">Try again</button>`;
         }
 
-        this.innerHTML = `<article class="card card--accent today-empty">
-            <p><span class="workout-card--when is-today">Today</span> · ${html(text)}</p>
+        this.innerHTML = `<article class="card card--primary today-empty">
+            <p><span class="workout-card--when">Today</span> · ${html(text)}</p>
             ${extra ? `<div class="row">${extra}</div>` : ''}
         </article>`;
     }

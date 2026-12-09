@@ -10,6 +10,10 @@ other screens use the same units. Reference mockup: `ride-v2/ride-v3-mockup.html
   and white, including targets (`140 W`), the recorded power line, the play button and the
   selected trainer mode (white fill, dark text). The interval progress bar turns amber and
   blinks in the last 5 s before the next interval.
+- There is no brand colour. The main action and any selected state (primary buttons, play,
+  selected trainer mode, checked segments) are white with dark text (`--primary`); a highlighted
+  card gets a grey border; links are white and underlined. The workout zone colours (power
+  zones 1–7) are data and keep their own scale.
 - Only the hero gets a tinted surface. Other surfaces are plain.
 
 ## 2. One grid: 8 px base, 64 px unit, 8 px gap

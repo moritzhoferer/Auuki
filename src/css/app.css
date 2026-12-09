@@ -14,9 +14,11 @@
     --text:      #e6e8eb;
     --muted:     #9aa3b2;
     --off:       #4a4f58;
-    --accent:    #4c8dff;
-    --accent-2:  #9ab4ff;
-    --on-accent: #ffffff;
+    /* no brand colour: the main action and a selected state are white with dark text,
+       so green, amber and red stay the only colours and always mean status */
+    --primary:       #e6e8eb;
+    --primary-hover: #ffffff;
+    --on-primary:    #16181c;
     --focus:     #ffd166;
 
     --in:   #3fd37f;
@@ -66,7 +68,7 @@ h1 { font-size: 1.5rem; }
 h2 { font-size: 1.15rem; }
 h3 { font-size: 1rem; }
 p { margin: 0; }
-a { color: var(--accent-2); }
+a { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
 ul { margin: 0; padding: 0; list-style: none; }
 
 .muted { color: var(--muted); }
@@ -85,8 +87,8 @@ small.muted { font-size: 0.85rem; }
     left: 8px; top: -60px;
     z-index: 100;
     padding: 8px 12px;
-    background: var(--accent);
-    color: var(--on-accent);
+    background: var(--primary);
+    color: var(--on-primary);
     border-radius: var(--radius);
 }
 .skip-link:focus { top: 8px; }
@@ -120,7 +122,7 @@ h1:focus { outline: none; }
     border-radius: var(--radius-lg);
     padding: var(--card-pad);
 }
-.card--accent { border-color: var(--accent); }
+.card--primary { border-color: var(--muted); }
 
 .card-grid {
     display: grid;
@@ -167,8 +169,8 @@ h1:focus { outline: none; }
 .btn:hover { background: #31363e; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 
-.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.btn--primary:hover { background: #3a7cf0; }
+.btn--primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.btn--primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
 .btn--ghost { background: transparent; }
 .btn--ghost:hover { background: var(--surface-2); }
 .btn--danger, .btn--danger-ghost { color: var(--out); border-color: var(--out); }
@@ -179,15 +181,15 @@ h1:focus { outline: none; }
 .btn--icon { width: 44px; padding: 0; }
 .btn--back { padding-left: 8px; }
 /* same shape as the other controls; white instead of a colour marks it as the main one */
-.btn--play { width: 56px; background: var(--text); border-color: var(--text); color: var(--bg); }
-.btn--play:hover { background: #fff; border-color: #fff; }
+.btn--play { width: 56px; background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.btn--play:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
 .btn--play .icon { width: 24px; height: 24px; }
 
 /* selected toggle (trainer mode): white, no colour, it is a state and not a status */
 .btn[aria-pressed="true"] {
-    background: var(--text);
-    border-color: var(--text);
-    color: var(--bg);
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--on-primary);
 }
 
 .segmented { display: flex; gap: 0; }
@@ -242,8 +244,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
 .segment:first-of-type { border-radius: var(--radius) 0 0 var(--radius); margin-left: 0; }
 .segment:last-of-type  { border-radius: 0 var(--radius) var(--radius) 0; }
 .segment:hover { background: var(--surface-2); }
-.segment:has(input:checked) { position: relative; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.segment:has(input:focus-visible) { outline: 2px solid var(--accent-2); outline-offset: 2px; position: relative; }
+.segment:has(input:checked) { position: relative; background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.segment:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; position: relative; }
 .segment.is-off { cursor: not-allowed; color: var(--off); background: transparent; }
 body-source { display: flex; flex-direction: column; gap: 8px; }
 .body-source--hint { font-size: .85rem; }
@@ -314,7 +316,7 @@ rider-chip { display: flex; }
     display: inline-grid; place-items: center;
     width: 32px; height: 32px;
     border-radius: 50%;
-    background: var(--accent-2); color: #10131a;
+    background: var(--muted); color: var(--on-primary);
     font-weight: 700; font-size: .9rem;
     flex: none;
 }
@@ -375,7 +377,8 @@ main { padding: var(--pad); }
     background: var(--surface); color: var(--text);
     font: inherit; font-weight: 500; cursor: pointer;
 }
-.rider-btn:hover, .rider-btn[aria-pressed="true"] { border-color: var(--accent); }
+.rider-btn:hover { border-color: var(--muted); }
+.rider-btn[aria-pressed="true"] { border-color: var(--text); }
 .rider-btn .avatar { width: 64px; height: 64px; font-size: 1.4rem; }
 .avatar--add { background: var(--surface-2); color: var(--muted); }
 .rider-btn .icon { width: 14px; height: 14px; }
@@ -413,8 +416,8 @@ rider-setup .screen--head { flex-direction: column; align-items: flex-start; gap
     width: 100%; min-height: 112px;
     color: var(--text); font: inherit; text-align: left; cursor: pointer;
 }
-.choice:hover { border-color: var(--accent); }
-.choice .icon { width: 28px; height: 28px; color: var(--accent-2); margin-bottom: 4px; }
+.choice:hover { border-color: var(--muted); }
+.choice .icon { width: 28px; height: 28px; color: var(--text); margin-bottom: 4px; }
 .choice--name { font-weight: 700; font-size: 1.05rem; }
 .choice--text { color: var(--muted); font-size: .9rem; }
 .choice-file .choice > span:last-child { font-weight: 700; font-size: 1.05rem; }
@@ -432,7 +435,6 @@ rider-setup .screen--head { flex-direction: column; align-items: flex-start; gap
 .workout-card--name, .workout-card--meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workout-card--meta { color: var(--muted); font-size: .9rem; }
 .workout-card--when { color: var(--text); font-weight: 600; }
-.workout-card--when.is-today { color: var(--accent-2); }
 .workout-card .btn { grid-column: 2; grid-row: 1; }
 .workout-card .profile { grid-column: 1 / -1; grid-row: 2; align-self: stretch; height: 100%; }
 .workout-card--meta .status { font-size: inherit; font-weight: 600; vertical-align: bottom; }
@@ -455,14 +457,14 @@ rider-setup .screen--head { flex-direction: column; align-items: flex-start; gap
 /* ready */
 workout-preview { display: flex; flex-direction: column; gap: 8px; }
 .preview--first { color: var(--muted); }
-.preview--description summary { cursor: pointer; color: var(--accent-2); }
+.preview--description summary { cursor: pointer; color: var(--text); }
 .preview--description p { margin-top: 6px; white-space: pre-line; }
 
 .notes { display: flex; flex-direction: column; gap: 6px; }
 .note { display: flex; gap: 8px; align-items: flex-start; }
 .note .icon { margin-top: 2px; }
 .note--warn .icon { color: var(--near); }
-.note--info .icon { color: var(--accent-2); }
+.note--info .icon { color: var(--muted); }
 .note--ok .icon { color: var(--in); }
 ready-check { display: flex; flex-direction: column; gap: var(--gap); align-items: flex-start; }
 
@@ -488,11 +490,13 @@ sensor-list { display: flex; flex-direction: column; gap: var(--gap); }
 .sensor-row--actions .btn, .sensor-ant .btn {
     padding: 0 14px;
     border-color: transparent;
-    background: color-mix(in srgb, var(--accent) 18%, transparent);
-    color: var(--accent-2); font-weight: 600;
+    background: color-mix(in srgb, var(--text) 18%, transparent);
+    color: var(--text); font-weight: 600;
 }
-.sensor-row--actions .btn:hover, .sensor-ant .btn:hover { background: color-mix(in srgb, var(--accent) 28%, transparent); }
-.sensor-row--actions .btn--ghost, .sensor-ant .btn--ghost { background: var(--surface-2); color: var(--text); }
+.sensor-row--actions .btn:hover, .sensor-ant .btn:hover { background: color-mix(in srgb, var(--text) 26%, transparent); }
+/* connected: an outline, so it stays apart from the tonal Connect without a colour */
+.sensor-row--actions .btn--ghost, .sensor-ant .btn--ghost { background: transparent; border-color: var(--border); color: var(--text); }
+.sensor-row--actions .btn--ghost:hover, .sensor-ant .btn--ghost:hover { background: var(--surface-2); }
 .sensor-row--actions .btn--ghost:hover, .sensor-ant .btn--ghost:hover { background: var(--border); }
 /* Di2: legend of what each press does, on its own line under the row */
 .sensor-row--wrap { flex-wrap: wrap; }
@@ -576,8 +580,8 @@ ride-summary { display: flex; flex-direction: column; gap: var(--gap); }
 .offer {
     display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
     padding: 10px 12px;
-    border: 1px solid var(--accent); border-radius: var(--radius);
-    background: #1b2540;
+    border: 1px solid var(--muted); border-radius: var(--radius);
+    background: var(--surface-2);
 }
 .offer > span { flex: 1 1 180px; }
 body-settings { display: flex; flex-direction: column; gap: var(--gap); }
@@ -879,7 +883,7 @@ workout-editor { display: flex; flex-direction: column; gap: var(--gap); }
 .editor--td.power, .editor--td.ramp { font-weight: 700; }
 .editor--static { color: var(--muted); }
 button.editor--td { cursor: pointer; }
-.editor--td .editor--radio { display: none; width: 14px; height: 14px; fill: var(--accent); }
+.editor--td .editor--radio { display: none; width: 14px; height: 14px; fill: var(--text); }
 .editor--td .editor--radio.selected { display: block; }
 .editor--controls { margin-top: var(--gap); }
 
