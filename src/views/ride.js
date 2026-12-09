@@ -68,8 +68,11 @@ for(const type of ['pointermove', 'pointerdown', 'keydown']) {
 // adds the 'last 5 seconds of the interval' check to UIView
 class RideView extends UIView {
     isFinalSeconds() {
-        const { lapTime, watchStatus } = this.data;
-        return equals(watchStatus, 'started') && lapTime > 0 && lapTime <= 5;
+        // lapTime counts down only while a workout runs; after it ends (or in a
+        // free ride) it counts up from 0, so 1-5 s there is not a final countdown
+        const { lapTime, watchStatus, workoutStatus } = this.data;
+        return equals(watchStatus, 'started') && equals(workoutStatus, 'started') &&
+               lapTime > 0 && lapTime <= 5;
     }
 }
 
@@ -81,7 +84,7 @@ class RideView extends UIView {
 //
 class IntervalBlock extends RideView {
     props() {
-        return ['workout', 'intervalIndex', 'stepIndex', 'lapTime', 'watchStatus'];
+        return ['workout', 'intervalIndex', 'stepIndex', 'lapTime', 'watchStatus', 'workoutStatus'];
     }
     config() {
         this.$label     = this.querySelector('.rp-interval--label');
@@ -222,7 +225,7 @@ customElements.define('time-in-range', TimeInRangeValue);
 //
 class NextInterval extends RideView {
     props() {
-        return ['workout', 'intervalIndex', 'lapTime', 'watchStatus', 'ftp', 'intensity'];
+        return ['workout', 'intervalIndex', 'lapTime', 'watchStatus', 'workoutStatus', 'ftp', 'intensity'];
     }
     config() {
         this.$label    = this.querySelector('.rp-next--label');
