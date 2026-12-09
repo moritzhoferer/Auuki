@@ -100,7 +100,7 @@ All JSON. Errors are `{"error": {"message": CODE}}`.
 | `PUT /api/me/body-source` `{source}` | `manual \| intervals \| garmin`: where FTP and weight come from. Returns the rider; when not manual the values are fetched first. Disconnecting that account resets it to manual |
 | `POST /api/me/body/sync` | Fetch FTP and weight again from the chosen source (the app calls it after login). Returns the rider |
 | `GET /api/me/rides` | Ride summaries, newest first |
-| `POST /api/me/rides` (multipart `file`, `summary` JSON) | Store a ride (max 20 MB) |
+| `POST /api/me/rides` (multipart `file`, `summary` JSON) | Store a ride (max 20 MB). A ride from a planned workout carries `plannedId` (the Intervals.icu event) and `plannedDuration` (s) |
 | `GET /api/me/rides/{id}/file`, `DELETE /api/me/rides/{id}` | Download or delete |
 | `POST /api/me/rides/{id}/upload/garmin` | Upload. A duplicate (409 from Garmin) counts as success |
 | any other `/api/*` | 404 |

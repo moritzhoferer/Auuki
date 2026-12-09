@@ -490,6 +490,15 @@ def test_rides_are_stored_per_rider(tmp_path):
     assert client.get(f"/api/me/rides/{ride['id']}/file").status_code == 404
 
 
+def test_ride_keeps_its_planned_workout(tmp_path):
+    client = make_client(tmp_path)
+    rider(client)
+    ride = add_ride(client, {"name": "Easy spin", "duration": 3500, "plannedId": 98765, "plannedDuration": "3600"})
+    assert ride["plannedId"] == "98765" and ride["plannedDuration"] == 3600
+    assert "plannedId" not in add_ride(client, {"name": "Free ride", "duration": 600})
+    assert len(add_ride(client, {"name": "x", "plannedId": "9" * 200})["plannedId"]) == 64
+
+
 def test_ride_ids_cannot_escape(tmp_path):
     client = make_client(tmp_path)
     rider(client)

@@ -27,6 +27,8 @@ PIN_LOCK_MAX_SECONDS = 3600
 RIDE_FIELDS = {
     "name": str, "timestamp": int, "duration": int, "distance": float,
     "power": int, "heartRate": int, "cadence": int, "kcal": int, "ftp": int,
+    # the Intervals.icu event a planned workout came from, and its length in seconds
+    "plannedId": str, "plannedDuration": int,
 }
 UPLOAD_SERVICES = ("garmin", "intervals")
 
@@ -273,6 +275,8 @@ class Store:
                 except (TypeError, ValueError):
                     pass
         ride["name"] = str(ride.get("name") or "Ride")[:120]
+        if "plannedId" in ride:
+            ride["plannedId"] = ride["plannedId"][:64]
         ride.setdefault("timestamp", int(time.time() * 1000))
         ride["uploads"] = {service: "none" for service in UPLOAD_SERVICES}
 

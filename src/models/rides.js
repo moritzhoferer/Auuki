@@ -4,6 +4,7 @@ import { uuid } from '../storage/uuid.js';
 import { fileHandler } from '../file.js';
 import { fit } from '../fit/fit.js';
 import { server } from './server.js';
+import { workoutDuration } from './profile.js';
 
 //
 // A finished ride: encoded as FIT and kept on the server, per rider.
@@ -36,6 +37,18 @@ function summarize(db, elapsed = db.elapsed) {
         cadence: Math.round(avg(records, 'cadence') || 0),
         kcal: Math.round(db.kcal ?? 0),
         ftp: db.ftp,
+        ...plannedLink(db),
+    };
+}
+
+// a planned workout from Intervals.icu: which one, and how long it was meant to be,
+// so the plan can show it as done
+function plannedLink(db) {
+    const workout = db.workout;
+    if(db.rideKind !== 'workout' || !workout?.meta?.planned || workout.intervals_id == null) return {};
+    return {
+        plannedId: String(workout.intervals_id),
+        plannedDuration: Math.round(workoutDuration(workout)),
     };
 }
 

@@ -1,8 +1,9 @@
 import { xf, equals, exists } from './functions.js';
-import { isoDate, isToday } from './utils.js';
+import { isoDate } from './utils.js';
 import { models } from './models/models.js';
 import { server, errorText } from './models/server.js';
 import { rides } from './models/rides.js';
+import { todaysPlan as planForToday } from './models/plan.js';
 import { uuid } from './storage/uuid.js';
 
 //
@@ -286,7 +287,7 @@ async function loadPlanned() {
 xf.sub('ui:planned:refresh', loadPlanned);
 
 function todaysPlan() {
-    return db.planned.find(w => isToday(w.meta?.startDateLocal));
+    return planForToday(db.planned, db.rides)?.plan;
 }
 
 async function loadRides() {

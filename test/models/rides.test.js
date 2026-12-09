@@ -66,3 +66,19 @@ test('average cadence comes from the recorded seconds, not the live average', as
     const kept = await rides.keep({...db, records, cadenceAvg: 6907}, 'a', 3);
     expect(kept.ride.cadence).toBe(60);
 });
+
+describe('rides.summarize', () => {
+    test('links a planned workout from Intervals.icu', () => {
+        const workout = {intervals_id: 98765, meta: {name: 'Easy spin', planned: true},
+            intervals: [{duration: 600}, {duration: 3000}]};
+        const summary = rides.summarize({...db, rideKind: 'workout', workout}, 3500);
+        expect(summary.plannedId).toBe('98765');
+        expect(summary.plannedDuration).toBe(3600);
+    });
+
+    test('leaves library workouts and free rides unlinked', () => {
+        const workout = {meta: {name: 'Sweet spot'}, intervals: [{duration: 600}]};
+        expect(rides.summarize({...db, rideKind: 'workout', workout})).not.toHaveProperty('plannedId');
+        expect(rides.summarize(db)).not.toHaveProperty('plannedId');
+    });
+});

@@ -3,6 +3,7 @@ import { isToday } from '../utils.js';
 import { UIView, icon, html, duration } from './ui.js';
 import { models } from '../models/models.js';
 import { workoutDuration, profileBlocks, intervalTarget } from '../models/profile.js';
+import { completion, todaysPlan } from '../models/plan.js';
 
 //
 // Workout views, all built from the same two templates:
@@ -40,18 +41,28 @@ function workoutMeta(workout) {
     return parts.join(' · ');
 }
 
-function workoutCard(workout, ftp, action, {when = '', primary = false} = {}) {
+// done: a completion from models/plan.js, the workout was ridden
+function workoutCard(workout, ftp, action, {when = '', primary = false, done = null} = {}) {
     const name = workout?.meta?.name || 'Workout';
-    return `<article class="card workout-card ${primary ? 'card--accent' : ''}">
+    const whenText = when ?
+        `<span class="workout-card--when ${when.startsWith('Today') ? 'is-today' : ''}">${html(when)}</span> · ` : '';
+    const meta = done ? doneMeta(done, primary) : html(workoutMeta(workout));
+    return `<article class="card workout-card ${primary && !done ? 'card--accent' : ''} ${done ? 'workout-card--done' : ''}">
         <header class="workout-card--head">
             <h3 class="workout-card--name">${html(name)}</h3>
-            <span class="workout-card--meta">${when ?
-                `<span class="workout-card--when ${when.startsWith('Today') ? 'is-today' : ''}">${html(when)}</span> · ` : ''}${html(workoutMeta(workout))}</span>
+            <span class="workout-card--meta">${whenText}${meta}</span>
         </header>
         ${profileSvg(workout, ftp)}
-        <button class="btn ${primary ? 'btn--primary' : ''}" data-action="${action}" data-param="${html(workout.id)}"
-            aria-label="Ride ${html(name)}">Ride</button>
+        <button class="btn ${primary && !done ? 'btn--primary' : ''}" data-action="${action}" data-param="${html(workout.id)}"
+            aria-label="Ride ${html(name)}${done ? ' again' : ''}">${done && primary ? 'Ride again' : 'Ride'}</button>
     </article>`;
+}
+
+// ✓ Done · 1:00 h of 1:00 h, the time only on the large card
+function doneMeta({status, ride, planned}, detail = false) {
+    const label = status === 'done' ? 'Done' : 'Partly done';
+    const badge = `<span class="status status--${status === 'done' ? 'ok' : 'partly'}">${icon('check')} ${label}</span>`;
+    return detail ? `${badge} · ${html(`${duration(ride.duration)} of ${duration(planned)}`)}` : badge;
 }
 
 
@@ -59,13 +70,13 @@ function workoutCard(workout, ftp, action, {when = '', primary = false} = {}) {
 // <today-card>  today's planned workout, or a nudge
 //
 class TodayCard extends UIView {
-    props() { return ['planned', 'plannedStatus', 'rider', 'ftp']; }
+    props() { return ['planned', 'plannedStatus', 'rider', 'ftp', 'rides']; }
     render() {
-        const { planned = [], plannedStatus, rider, ftp } = this.data;
-        const today = planned.find(w => isToday(w.meta?.startDateLocal));
+        const { planned = [], plannedStatus, rider, ftp, rides = [] } = this.data;
+        const today = todaysPlan(planned, rides);
 
         if(today) {
-            this.innerHTML = workoutCard(today, ftp, 'ride:planned', {when: 'Today', primary: true});
+            this.innerHTML = workoutCard(today.plan, ftp, 'ride:planned', {when: 'Today', primary: true, done: today.done});
             return;
         }
 
@@ -95,7 +106,7 @@ customElements.define('today-card', TodayCard);
 // <planned-list>  the plan from Intervals.icu: today, the next 7 days behind "More"
 //
 class PlannedList extends UIView {
-    props() { return ['planned', 'plannedStatus', 'ftp', 'rider']; }
+    props() { return ['planned', 'plannedStatus', 'ftp', 'rider', 'rides']; }
     config() {
         this.more = false;
         this.addEventListener('click', (e) => {
@@ -105,12 +116,13 @@ class PlannedList extends UIView {
         }, this.signal);
     }
     render() {
-        const { planned = [], ftp, rider } = this.data;
+        const { planned = [], ftp, rider, rides = [] } = this.data;
         if(!rider?.intervals?.connected) {
             this.innerHTML = `<p class="muted">Connect Intervals.icu in settings to see your plan.</p>`;
             return;
         }
-        const card = (w) => workoutCard(w, ftp, 'ride:planned', {when: weekday(w.meta?.startDateLocal)});
+        const card = (w) => workoutCard(w, ftp, 'ride:planned',
+            {when: weekday(w.meta?.startDateLocal), done: completion(w, rides)});
         const today = planned.filter(w => isToday(w.meta?.startDateLocal));
         const later = planned.filter(w => !isToday(w.meta?.startDateLocal));
         // the toggle is the last tile of the grid; a plain button once the grid is one column
