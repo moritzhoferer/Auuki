@@ -12,6 +12,7 @@ import { dataRecord } from './data-record.js';
 import { type } from './common.js';
 import { FITjs } from './fitjs.js';
 import { EventType } from '../activity/enums.js';
+import { garminEdge, productNameSize } from '../models/fit-device.js';
 
 function LocalActivity(args = {}) {
     const definitions = productMessageDefinitions
@@ -20,6 +21,14 @@ function LocalActivity(args = {}) {
               acc[d.name] = d;
               return acc;
           }, {});
+
+    // file_id with the product name, for a device that names itself
+    const fileIdNamed = definitionRecord.toFITjs([
+        'file_id',
+        [...productMessageDefinitions.find(([name]) => name === 'file_id')[1],
+         ['product_name', productNameSize]],
+        0,
+    ]);
 
     // [FITjs] -> {fileSize: Int, dataSize: Int}
     function getSize(fitjs) {
@@ -241,6 +250,9 @@ function LocalActivity(args = {}) {
         const laps = args.laps ?? [];
         const events = args.events ?? [];
         const ftp = args.ftp ?? 200;
+        // the device the file says it was recorded on, see models/fit-device.js
+        const device = args.device ?? garminEdge;
+        const fileId = device.product_name ? fileIdNamed : definitions.file_id;
 
         const activity_start_time = first(events)?.start_time ?? findFirstRecord(records).timestamp;
         const time_created = last(laps)?.timestamp ?? findLastRecord(records)?.timestamp;
@@ -255,15 +267,16 @@ function LocalActivity(args = {}) {
             FileHeader(),
 
             // definition file_id
-            definitions.file_id,
+            fileId,
             // data file_id
             dataRecord.toFITjs(
-                definitions.file_id,
+                fileId,
                 FileId({
                     time_created,
-                    manufacturer:  1,    // garmin
-                    product:       3570, // edge 1030
-                    serial_number: 3313379353,
+                    manufacturer:  device.manufacturer,
+                    product:       device.product,
+                    serial_number: device.serial_number,
+                    product_name:  device.product_name,
                 })
             ),
 
@@ -273,7 +286,7 @@ function LocalActivity(args = {}) {
             dataRecord.toFITjs(
                 definitions.file_creator,
                 FileCreator({
-                    software_version: 29, // edge 1030
+                    software_version: device.software_version,
                 })
             ),
 
@@ -377,9 +390,10 @@ function FileId(args = {}) {
         time_created: args.time_created ?? Date.now(),
         manufacturer: args.manufacturer ?? 255,
         product: args.product ?? 0,
-	      serial_number: args.serial_number ?? 0,
+        serial_number: args.serial_number ?? 0,
         number: 0,
         type: 4,
+        ...(args.product_name ? {product_name: args.product_name} : {}),
     };
 }
 

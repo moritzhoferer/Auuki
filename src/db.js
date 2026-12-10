@@ -72,6 +72,7 @@ let db = {
     weight: models.weight.default,
     measurement: models.measurement.default,
     tyre: models.tyre.default,
+    fitDevice: models.fitDevice.default,
     volume: models.volume.default,
 
     // UI options
@@ -382,6 +383,11 @@ xf.reg('ui:tyre-set', (tyre, db) => {
     models.tyre.backup(db.tyre);
 });
 
+xf.reg('ui:fit-device-set', (device, db) => {
+    db.fitDevice = models.fitDevice.set(device);
+    models.fitDevice.backup(db.fitDevice);
+});
+
 xf.reg('ui:measurement-switch', (_, db) => {
     db.measurement = models.measurement.switch(db.measurement);
     models.measurement.backup(db.measurement);
@@ -451,6 +457,7 @@ xf.reg('app:start', async function(_, db) {
     db.mode = models.mode.set(models.mode.restore());
     db.measurement = models.measurement.set(models.measurement.restore());
     db.tyre = models.tyre.set(models.tyre.restore());
+    db.fitDevice = models.fitDevice.set(models.fitDevice.restore());
     db.volume = models.volume.set(models.volume.restore());
 
     db.sources = models.sources.set(models.sources.restore());
