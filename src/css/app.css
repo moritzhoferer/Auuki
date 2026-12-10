@@ -643,7 +643,6 @@ body-settings { display: flex; flex-direction: column; gap: var(--gap); }
 .pref > span:first-child { display: flex; flex-direction: column; flex: 1 1 200px; }
 .pref--name { font-weight: 500; }
 .pref .input-unit { width: 110px; }
-.pref select { width: auto; }
 
 
 /* ---------- sheets ---------- */
