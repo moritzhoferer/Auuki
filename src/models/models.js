@@ -15,6 +15,7 @@ import { Model as Cycling } from '../physics.js';
 import { fit } from '../fit/fit.js';
 import { PowerWindow } from './power-window.js';
 import { tyreById, defaultTyre, circumference } from './tyres.js';
+import { fitDevices, defaultFitDevice, fitDeviceIdentity } from './fit-device.js';
 
 import { Device, Status, ControlMode, } from '../ble/enums.js';
 import { TimerStatus, EventType, } from '../activity/enums.js';
@@ -504,6 +505,17 @@ class Measurement extends Model {
     }
 }
 
+// the device recorded FIT files say they were made on, see fit-device.js
+class FitDevice extends Model {
+    postInit(args = {}) {
+        const self = this;
+        self.values = fitDevices;
+        self.storage = new args.storage({key: self.prop, fallback: self.defaultValue()});
+    }
+    defaultValue() { return defaultFitDevice; }
+    defaultIsValid(value) { return this.values.includes(value); }
+}
+
 // TODO:
 // - differentiate between Workout and Activity
 // - this model should hold methods related to working on a Workout as memeber of the
@@ -565,6 +577,7 @@ class Workout extends Model {
             laps,
             events,
             ftp,
+            device: fitDeviceIdentity(db.fitDevice),
         });
     }
     // utils
@@ -1380,6 +1393,7 @@ const powerTolerance = new PowerTolerance({prop: 'powerTolerance', storage: Loca
 const volume = new Volume({prop: 'volume', storage: LocalStorageItem});
 const measurement = new Measurement({prop: 'measurement', storage: LocalStorageItem});
 const tyre = new Tyre({prop: 'tyre', storage: LocalStorageItem});
+const fitDevice = new FitDevice({prop: 'fitDevice', storage: LocalStorageItem});
 
 const virtualGear = new VirtualGear({prop: 'virtualGear'});
 
@@ -1431,6 +1445,7 @@ let models = {
     volume,
     measurement,
     tyre,
+    fitDevice,
 
     workout,
     workouts,
