@@ -58,11 +58,11 @@ function workoutCard(workout, ftp, action, {when = '', primary = false, done = n
     </article>`;
 }
 
-// ✓ Done · 1:00 h of 1:00 h, the time only on the large card
+// ✓ Done (100%), the share of the planned time only on the large card
 function doneMeta({status, ride, planned}, detail = false) {
     const label = status === 'done' ? 'Done' : 'Partly done';
-    const badge = `<span class="status status--${status === 'done' ? 'ok' : 'partly'}">${icon('check')} ${label}</span>`;
-    return detail ? `${badge} · ${html(`${duration(ride.duration)} of ${duration(planned)}`)}` : badge;
+    const share = detail && planned > 0 ? ` (${Math.round(100 * ride.duration / planned)}%)` : '';
+    return `<span class="status status--${status === 'done' ? 'ok' : 'partly'}">${icon('check')} ${label}${share}</span>`;
 }
 
 
