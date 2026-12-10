@@ -86,18 +86,10 @@ function FitString() {
 
     // BaseType -> Bool
     function isString(base_type) {
-        return equals(base_type, 7) || equals(base_type, 'string');
+        return equals(base_type, 7);
     }
 
-    // {size: Int}, String, DataView, Int -> DataView
-    // ASCII bytes, cut to leave room for the closing 0, the rest filled with 0
-    function encode(field, value = '', dataview, i = 0) {
-        const text = String(value ?? '');
-        for(let f = 0; f < field.size; f++) {
-            const code = f < field.size - 1 && f < text.length ? text.charCodeAt(f) : 0;
-            dataview.setUint8(i + f, code > 0x7F ? 0x3F : code);
-        }
-        return dataview;
+    function encode() {
     }
 
     // {size: Int}, DataView, Int, Bool, -> String

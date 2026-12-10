@@ -1,7 +1,6 @@
 import { xf, equals } from '../functions.js';
 import { UIView, html, icon } from './ui.js';
 import { isConnected } from '../models/sensors.js';
-import { productName } from '../models/fit-device.js';
 
 //
 // Small parts of single screens: greeting, ready check, ride title, preferences.
@@ -49,16 +48,14 @@ class RideTitle extends UIView {
 customElements.define('ride-title', RideTitle);
 
 class AppPreferences extends UIView {
-    props() { return ['measurement', 'powerTolerance', 'volume', 'fitDevice']; }
+    props() { return ['measurement', 'powerTolerance', 'volume']; }
     config() {
         this.addEventListener('change', (e) => {
             if(e.target.name === 'tolerance') xf.dispatch('ui:power-tolerance-set', parseInt(e.target.value));
-            if(e.target.name === 'fit-device') xf.dispatch('ui:fit-device-set', e.target.value);
         }, this.signal);
     }
     render() {
-        const { measurement = 'metric', powerTolerance = 7, volume = 0, fitDevice = 'garmin' } = this.data;
-        const honest = equals(fitDevice, 'auuki');
+        const { measurement = 'metric', powerTolerance = 7, volume = 0 } = this.data;
         const metric = !equals(measurement, 'imperial');
         this.innerHTML = `<div class="stack">
             <div class="pref"><span><span class="pref--name">Units</span>
@@ -68,14 +65,6 @@ class AppPreferences extends UIView {
             <label class="pref"><span><span class="pref--name">Pacing tolerance</span>
                 <span class="muted">How far outside the target range still counts as close, in % of FTP</span></span>
                 <span class="input-unit"><input name="tolerance" type="number" min="1" max="30" value="${powerTolerance}"><span>%</span></span></label>
-            <label class="pref"><span><span class="pref--name">Recorded on</span>
-                <span class="muted">${honest ?
-                    `Rides say ${html(productName(navigator.userAgent))}. Garmin Connect shows an unknown device and may skip training effect and load.` :
-                    'Rides say Garmin Edge 1030, so Garmin Connect computes training effect and load.'}</span></span>
-                <select name="fit-device">
-                    <option value="garmin"${honest ? '' : ' selected'}>Garmin Edge 1030</option>
-                    <option value="auuki"${honest ? ' selected' : ''}>Auuki, this browser</option>
-                </select></label>
             <div class="pref"><span><span class="pref--name">Sound</span><span class="muted">Volume ${volume}%</span></span>
                 <span class="row">
                     <button class="btn btn--icon btn--ghost" data-action="volume-down" aria-label="Quieter">${icon('minus')}</button>

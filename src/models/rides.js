@@ -5,7 +5,6 @@ import { fileHandler } from '../file.js';
 import { fit } from '../fit/fit.js';
 import { server } from './server.js';
 import { workoutDuration } from './profile.js';
-import { fitDeviceIdentity } from './fit-device.js';
 
 //
 // A finished ride: encoded as FIT and kept on the server, per rider.
@@ -21,7 +20,6 @@ function encode(db) {
         laps: db.laps,
         events: db.events,
         ftp: db.ftp,
-        device: fitDeviceIdentity(db.fitDevice),
     }));
 }
 
