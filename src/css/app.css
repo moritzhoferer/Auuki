@@ -795,15 +795,17 @@ body[data-ride-kind="free"] .rp-pacing--value { margin-block: auto; }
     border-radius: 3px;
     background: var(--text);
     box-shadow: 0 0 0 2px var(--bg);
-    transition: left .4s ease-out;
+    transition: left 1s linear;
 }
 .rp-gauge--avg {
     position: absolute; top: calc(var(--tv) + var(--zh) + 8px); left: 50%;
     width: 10px; height: 10px; margin-left: -5px;
     transform: rotate(45deg);
     background: var(--muted);
-    transition: left .4s ease-out;
+    transition: left 1s linear;
 }
+pacing-box.instant .rp-gauge--needle { transition-duration: .25s; }
+@media (prefers-reduced-motion: reduce) { .rp-gauge--needle, .rp-gauge--avg { transition: none; } }
 .rp-gauge--avg[data-zone="in"]   { background: var(--in); }
 .rp-gauge--avg[data-zone="near"] { background: var(--near); }
 .rp-gauge--avg[data-zone="out"]  { background: var(--out); }
