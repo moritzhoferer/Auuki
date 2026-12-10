@@ -184,7 +184,10 @@ h1:focus { outline: none; }
 .btn--small { padding: 0 12px; font-size: .9rem; }
 .btn--large { min-height: 56px; font-size: 1.1rem; width: 100%; }
 .btn--icon { width: 44px; padding: 0; }
-.btn--back { padding-left: 8px; }
+/* navigation, not an action: no box (like the app-bar home and the sheet close) */
+.btn--nav, .btn--back { border-color: transparent; }
+/* the arrow sits on the content's left edge */
+.btn--back { padding-left: 8px; margin-left: -8px; }
 /* same shape as the other controls; white instead of a colour marks it as the main one */
 .btn--play { width: 56px; background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .btn--play:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
@@ -969,7 +972,7 @@ button.editor--td { cursor: pointer; }
     .screen { gap: var(--gap); }
 
     /* Back becomes an icon button, its text stays for screen readers */
-    .btn--back { width: 44px; padding: 0; }
+    .btn--back { width: 44px; padding: 0; margin-left: -12px; }
     .btn--back span {
         position: absolute; width: 1px; height: 1px;
         overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
