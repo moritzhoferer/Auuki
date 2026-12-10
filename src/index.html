@@ -237,7 +237,9 @@
             <!-- settings -->
             <section class="screen screen--narrow" data-screen="settings" hidden>
                 <header class="screen--head">
-                    <button class="btn btn--ghost btn--back" data-action="screen" data-param="start" aria-label="Back to start"><svg class="icon" aria-hidden="true"><use href="#icon-back"></use></svg><span>Back</span></button>
+                    <!-- during a ride, Back returns to the ride -->
+                    <button class="btn btn--ghost btn--back" data-when="stopped" data-action="screen" data-param="start" aria-label="Back to start"><svg class="icon" aria-hidden="true"><use href="#icon-back"></use></svg><span>Back</span></button>
+                    <button class="btn btn--ghost btn--back" data-when="riding" data-action="screen" data-param="ride" aria-label="Back to the ride"><svg class="icon" aria-hidden="true"><use href="#icon-back"></use></svg><span>Back</span></button>
                     <h1>Settings</h1>
                 </header>
                 <section class="card stack" aria-labelledby="settings-body">
@@ -273,7 +275,6 @@
                         <svg class="icon" aria-hidden="true"><use href="#icon-info"></use></svg>
                         <span>A ride is in progress. Finish or discard it to switch or delete the rider.</span>
                     </div>
-                    <button class="btn" data-when="riding" data-action="screen" data-param="ride">Back to the ride</button>
                 </section>
                 <p class="muted about">A modified version of <a href="https://github.com/dvmarinoff/Auuki" rel="noopener">Auuki</a> by Dimitar Marinov,
                     free software under the <a href="https://www.gnu.org/licenses/agpl-3.0.html" rel="noopener">AGPL-3.0</a>.
