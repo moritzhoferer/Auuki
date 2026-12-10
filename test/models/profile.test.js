@@ -1,5 +1,6 @@
 import {
     workoutDuration, workoutPosition, stepIntensity, profileBlocks, smooth, stepLabel, intervalTarget,
+    intervalPercent, intervalRows,
 } from '../../src/models/profile.js';
 
 const ftp = 295;
@@ -31,9 +32,9 @@ describe('workout geometry', () => {
     test('blocks per step with start, duration and intensity', () => {
         const blocks = profileBlocks(workout, ftp);
         expect(blocks.length).toBe(5);
-        expect(blocks[0]).toEqual({start: 0, duration: 1800, intensity: 0.559});
+        expect(blocks[0]).toEqual({start: 0, duration: 1800, intensity: 0.559, interval: 0});
         expect(blocks[1].start).toBe(1800);
-        expect(blocks[4]).toEqual({start: 3660, duration: 60, intensity: 0.5});
+        expect(blocks[4]).toEqual({start: 3660, duration: 60, intensity: 0.5, interval: 3});
     });
 
     test('intensity of watt and slope steps', () => {
@@ -67,5 +68,24 @@ describe('labels and targets', () => {
         // workout intensity scales the shown target, slope stays as written
         expect(intervalTarget(workout.intervals[1], ftp, 95)).toBe('252–261 W');
         expect(intervalTarget(workout.intervals[3], ftp, 95)).toBe('2.0 %');
+    });
+});
+
+describe('interval table', () => {
+    test('percent of FTP as the same range as the watts', () => {
+        expect(intervalPercent(workout.intervals[0], ftp)).toBe('47–64 %');
+        expect(intervalPercent(workout.intervals[2], ftp)).toBe('97–103 %');
+        expect(intervalPercent({steps: [{power: 150}]}, 300)).toBe('49–52 %');
+        expect(intervalPercent(workout.intervals[3], ftp)).toBe('');
+    });
+
+    test('one row per interval with start, target and label', () => {
+        const rows = intervalRows(workout, ftp);
+        expect(rows.length).toBe(4);
+        expect(rows[0]).toEqual({index: 0, start: 0, duration: 1800,
+            target: '140–190 W', percent: '47–64 %', label: 'Press lap'});
+        expect(rows[2].start).toBe(3300);
+        expect(rows[3].target).toBe('2.0 %');
+        expect(intervalRows(undefined)).toEqual([]);
     });
 });

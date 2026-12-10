@@ -41,19 +41,20 @@ function stepIntensity(step = {}, ftp = 0) {
     return 0.3;
 }
 
-// Workout, Int -> [{start, duration, intensity}]
+// Workout, Int -> [{start, duration, intensity, interval}]
+// interval is the index of the interval the step belongs to
 function profileBlocks(workout, ftp = 0) {
     const blocks = [];
     let cursor = 0;
 
-    for(const interval of intervalsOf(workout)) {
+    intervalsOf(workout).forEach((interval, index) => {
         for(const step of interval.steps ?? []) {
             const duration = step.duration ?? 0;
             if(duration <= 0) continue;
-            blocks.push({start: cursor, duration, intensity: stepIntensity(step, ftp)});
+            blocks.push({start: cursor, duration, intensity: stepIntensity(step, ftp), interval: index});
             cursor += duration;
         }
-    }
+    });
 
     return blocks;
 }
@@ -98,6 +99,42 @@ function intervalTarget(interval = {}, ftp = 0, intensity = 100) {
     return '';
 }
 
+// Interval, Int -> String
+// the target range as % of FTP, the same range as the watts (single targets get the ±3 % band),
+// '' for slope or free steps
+function intervalPercent(interval = {}, ftp = 0) {
+    const step = interval?.steps?.[0] ?? {};
+    const hasPower = (exists(step.powerLow) && exists(step.powerHigh)) || step.power > 0;
+    if(!hasPower) return '';
+
+    // without an FTP, fraction targets still give a percentage: range them against 1.0
+    const base  = ftp > 0 ? ftp : 100;
+    const range = stepRange(step, base);
+    const low   = Math.round(100 * range.low / base);
+    const high  = Math.round(100 * range.high / base);
+    return low === high ? `${low} %` : `${low}–${high} %`;
+}
+
+// Workout, Int -> [{index, start, duration, target, percent, label}]
+// one row per interval for the ready check's interval table
+function intervalRows(workout, ftp = 0) {
+    let start = 0;
+
+    return intervalsOf(workout).map((interval, index) => {
+        const duration = interval.duration ?? 0;
+        const row = {
+            index,
+            start,
+            duration,
+            target:  intervalTarget(interval, ftp),
+            percent: intervalPercent(interval, ftp),
+            label:   stepLabel(interval?.steps?.[0]),
+        };
+        start += duration;
+        return row;
+    });
+}
+
 export {
     workoutDuration,
     workoutPosition,
@@ -106,4 +143,6 @@ export {
     smooth,
     stepLabel,
     intervalTarget,
+    intervalPercent,
+    intervalRows,
 };
