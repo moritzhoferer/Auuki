@@ -42,28 +42,19 @@ function workoutMeta(workout) {
 }
 
 // done: a completion from models/plan.js, the workout was ridden
-// The whole card opens the ready check: one real button is stretched over it (.workout-card--hit).
-// Only the primary card (today, on the start screen) shows a visible Ride button,
-// elsewhere the workout's name is that button.
+// The whole card opens the ready check: the workout's name is one real button stretched over it (.workout-card--hit).
 function workoutCard(workout, ftp, action, {when = '', primary = false, done = null} = {}) {
     const name = workout?.meta?.name || 'Workout';
     const whenText = when ?
         `<span class="workout-card--when">${html(when)}</span> · ` : '';
     const meta = done ? doneMeta(done, primary) : html(workoutMeta(workout));
     const target = `data-action="${action}" data-param="${html(workout.id)}"`;
-    const title = primary ?
-        html(name) :
-        `<button class="workout-card--hit workout-card--open" ${target}>${html(name)}</button>`;
-    // the name in a hidden span, not aria-label: no tooltip over the whole card
-    const button = primary ?
-        `<button class="btn workout-card--hit ${done ? '' : 'btn--primary'}" ${target}>${done ? 'Ride again' : 'Ride'}<span class="visually-hidden"> ${html(name)}</span></button>` : '';
-    return `<article class="card workout-card ${primary ? '' : 'workout-card--bare'} ${primary && !done ? 'card--primary' : ''} ${done ? 'workout-card--done' : ''}">
+    return `<article class="card workout-card ${primary && !done ? 'card--primary' : ''} ${done ? 'workout-card--done' : ''}">
         <header class="workout-card--head">
-            <h3 class="workout-card--name">${title}</h3>
+            <h3 class="workout-card--name"><button class="workout-card--hit workout-card--open" ${target}>${html(name)}</button></h3>
             <span class="workout-card--meta">${whenText}${meta}</span>
         </header>
         ${profileSvg(workout, ftp)}
-        ${button}
     </article>`;
 }
 

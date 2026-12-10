@@ -430,14 +430,13 @@ rider-setup .screen--head { flex-direction: column; align-items: flex-start; gap
 .today-empty { display: flex; flex-direction: column; gap: var(--gap); align-items: flex-start; }
 
 /* workout cards */
-/* name and meta left, Ride on the right, the shape below; 2 units high at every width */
+/* name and meta on top, the shape below; 2 units high at every width */
 .workout-card {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 44px minmax(0, 1fr);
-    align-items: center; gap: 8px 16px;
+    display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 44px minmax(0, 1fr);
+    align-items: center; gap: 8px;
     height: calc(2 * var(--row) - var(--gap));
 }
 .workout-card--head { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.workout-card--bare .workout-card--head { grid-column: 1 / -1; }
 
 /* the whole card is the button: its ::after covers the card */
 .workout-card { position: relative; cursor: pointer; transition: border-color .12s, transform .08s; }
@@ -446,7 +445,6 @@ rider-setup .screen--head { flex-direction: column; align-items: flex-start; gap
 .workout-card:active { transform: scale(.99); }
 .workout-card:has(.workout-card--hit:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .workout-card--hit:focus-visible { outline: none; }
-.workout-card > .btn.workout-card--hit { position: static; }
 .workout-card--hit::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-lg); }
 .workout-card--open {
     display: block; max-width: 100%; padding: 0; border: 0; background: none;
@@ -456,8 +454,7 @@ rider-setup .screen--head { flex-direction: column; align-items: flex-start; gap
 .workout-card--name, .workout-card--meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workout-card--meta { color: var(--muted); font-size: .9rem; }
 .workout-card--when { color: var(--text); font-weight: 600; }
-.workout-card .btn { grid-column: 2; grid-row: 1; }
-.workout-card .profile { grid-column: 1 / -1; grid-row: 2; align-self: stretch; height: 100%; }
+.workout-card .profile { grid-row: 2; align-self: stretch; height: 100%; }
 .workout-card--meta .status { font-size: inherit; font-weight: 600; vertical-align: bottom; }
 .workout-card--meta .status .icon { width: 1.1em; height: 1.1em; }
 .workout-card--done .profile { opacity: .45; }
