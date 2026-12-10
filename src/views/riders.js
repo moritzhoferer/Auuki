@@ -141,9 +141,21 @@ function accountToggle(view) {
         view.render();
         if(view.open) view.querySelector('form input')?.focus();
     }, view.signal);
+    // Connect elsewhere (ride list, planned workouts) lands here with the form open
+    xf.sub('ui:account:connect', (service) => {
+        if(!equals(service, view.service) || view.data.rider?.[service]?.connected) return;
+        view.open = true;
+        view.render();
+        // after the screen switch, which focuses the heading
+        window.requestAnimationFrame(() => {
+            view.scrollIntoView({block: 'center'});
+            view.querySelector('form input')?.focus({preventScroll: true});
+        });
+    }, view.signal);
 }
 
 class IntervalsAccount extends UIView {
+    service = 'intervals';
     props() { return ['rider']; }
     config() {
         accountToggle(this);
@@ -184,6 +196,7 @@ class IntervalsAccount extends UIView {
 customElements.define('intervals-account', IntervalsAccount);
 
 class GarminAccount extends UIView {
+    service = 'garmin';
     props() { return ['rider']; }
     config() {
         this.step = 'login';

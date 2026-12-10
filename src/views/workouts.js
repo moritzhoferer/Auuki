@@ -84,7 +84,7 @@ class TodayCard extends UIView {
         let extra = '';
         if(!rider?.intervals?.connected) {
             text = 'Connect Intervals.icu to see your planned workouts here.';
-            extra = `<button class="btn btn--ghost" data-action="screen" data-param="settings">Connect Intervals.icu</button>`;
+            extra = `<button class="btn btn--ghost" data-action="account:connect" data-param="intervals">Connect Intervals.icu</button>`;
         } else if(equals(plannedStatus, 'loading')) {
             text = 'Loading your plan…';
         } else if(equals(plannedStatus, 'error')) {
