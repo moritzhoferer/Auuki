@@ -355,6 +355,7 @@ function chooseWorkout(workout) {
     if(hasRide() || !db.rider) return;
     db.workout = workout;
     db.rideKind = 'workout';
+    db.autoFinish = true;
     xf.dispatch('ui:screen', 'ready');
 }
 
@@ -385,6 +386,16 @@ xf.sub('ui:ride:finish', () => {
     if(saving || !isCurrent(db.sessionRider)) return;
     if(equals(db.watchStatus, 'started')) xf.dispatch('ui:watchPause');
     xf.dispatch('ui:sheet', 'finish');
+});
+
+// the workout's last interval ended: save the ride, if the rider chose so on the ready screen
+let lastWorkoutStatus = db.workoutStatus;
+xf.sub('db:workoutStatus', (status) => {
+    const ended = equals(status, 'done') && equals(lastWorkoutStatus, 'started');
+    lastWorkoutStatus = status;
+    if(!ended || !db.autoFinish || !equals(db.rideKind, 'workout') || !isRiding()) return;
+    // after the watch has closed the last lap
+    setTimeout(() => xf.dispatch('ui:ride:save'));
 });
 
 xf.sub('ui:ride:resume', () => {

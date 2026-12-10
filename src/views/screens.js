@@ -1,6 +1,7 @@
 import { xf, equals } from '../functions.js';
 import { UIView, html, icon } from './ui.js';
 import { isConnected } from '../models/sensors.js';
+import { autoStartWatts, autoStartDefault } from '../models/range.js';
 
 //
 // Small parts of single screens: greeting, ready check, ride title, preferences.
@@ -37,6 +38,30 @@ class ReadyCheck extends UIView {
 }
 
 customElements.define('ready-check', ReadyCheck);
+
+// how the chosen ride starts and ends on its own
+class RideAuto extends UIView {
+    props() { return ['workout', 'rideKind', 'autoFinish', 'sources', 'ftp', 'intensity']; }
+    config() {
+        this.addEventListener('change', (e) => {
+            if(e.target.name === 'auto-finish') xf.dispatch('ui:auto-finish-set', e.target.checked);
+        }, this.signal);
+    }
+    render() {
+        const { workout, rideKind, autoFinish = true, sources, ftp, intensity } = this.data;
+        const workoutRide = equals(rideKind, 'workout');
+        const autoStart = sources?.autoStart ?? true;
+        const watts = workoutRide ? autoStartWatts(workout, ftp, intensity) : autoStartDefault;
+        const start = autoStart ?
+            `<p class="note note--info">${icon('info')}<span>Recording starts once you pedal ${workoutRide ? 'at' : 'above'} ${watts} W for 3 seconds.</span></p>` : '';
+        const finish = workoutRide ?
+            `<label class="check"><input type="checkbox" name="auto-finish" ${autoFinish ? 'checked' : ''}>
+                <span>End and save the recording when the workout ends</span></label>` : '';
+        this.innerHTML = start + finish;
+    }
+}
+
+customElements.define('ride-auto', RideAuto);
 
 class RideTitle extends UIView {
     props() { return ['workout', 'rideKind']; }

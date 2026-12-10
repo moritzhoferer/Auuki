@@ -55,6 +55,19 @@ function scaleRange(range = {}, intensity = 100) {
     return {low: scaleWatts(range.low ?? 0, intensity), high: scaleWatts(range.high ?? 0, intensity)};
 }
 
+// watts that start a ride when no workout step sets a power: free rides, steps by slope
+const autoStartDefault = 40;
+
+// Workout, Int, Int -> Int
+// pedalling at or above this starts the chosen ride: the low edge of the first step's range
+function autoStartWatts(workout, ftp = 0, intensity = 100) {
+    const step  = workout?.intervals?.[0]?.steps?.[0];
+    const range = scaleRange(stepRange(step, ftp), intensity);
+    // a ramp down (cool-down first) has its low edge in high
+    const low   = Math.min(range.low, range.high);
+    return low > 0 ? low : autoStartDefault;
+}
+
 function hasRange(range = {}) {
     return range.high > 0;
 }
@@ -138,6 +151,8 @@ export {
     toWatts,
     gaugeStops,
     stepRange,
+    autoStartWatts,
+    autoStartDefault,
     hasRange,
     toleranceWatts,
     rangeStatus,

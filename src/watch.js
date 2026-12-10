@@ -1,7 +1,8 @@
 import { equals, exists, empty, xf } from './functions.js';
 import { models } from './models/models.js';
 import { EventType } from './activity/enums.js';
-import { stepRange, scaleRange, scaleWatts, clampIntensity, intensityLimits, } from './models/range.js';
+import { stepRange, scaleRange, scaleWatts, clampIntensity, intensityLimits,
+         autoStartWatts, autoStartDefault, } from './models/range.js';
 
 // screens where pedalling (or a controller's resume) may start the chosen ride
 const autoStartScreens = ['ready', 'ride'];
@@ -36,6 +37,10 @@ class Watch {
         this.autoPause         = true;
         this.autoStart         = true;
         this.screen            = '';
+        this.workout           = undefined;
+        this.rideKind          = 'workout';
+        this.ftp               = 0;
+        this.intensity         = 100;
         this.init();
     }
     init() {
@@ -51,6 +56,9 @@ class Watch {
         xf.sub('db:stepIndex',       index => { self.stepIndex     = index; });
         xf.sub('db:watchStatus',     state => { self.state         = state; });
         xf.sub('db:screen',         screen => { self.screen        = screen; });
+        xf.sub('db:rideKind',         kind => { self.rideKind      = kind; });
+        xf.sub('db:ftp',               ftp => { self.ftp           = ftp; });
+        xf.sub('db:intensity',   intensity => { self.intensity     = intensity; });
         xf.sub('db:workoutStatus',   state => {
             self.stateWorkout = state;
 
@@ -66,6 +74,7 @@ class Watch {
             }
         });
         xf.sub('db:workout',       workout => {
+            self.workout    = workout;
             self.intervals  = workout.intervals;
             self.textEvents = flattenMessages(self.intervals);
             if(workout.meta.category?.toLowerCase().includes("test")) {
@@ -147,11 +156,16 @@ class Watch {
                 this.autoStartCounter = 3;
                 xf.dispatch(`ui:autoStartCounter`, this.autoStartCounter);
             }
-            if(power > 40) {
+            if(this.isAboveAutoStart(power)) {
                 this.autoStartCounter -= 1;
                 xf.dispatch(`ui:autoStartCounter`, this.autoStartCounter);
             }
         }
+    }
+    // a workout starts at the low edge of its first step, a free ride above 40 W
+    isAboveAutoStart(power) {
+        if(!equals(this.rideKind, 'workout')) return power > autoStartDefault;
+        return power >= autoStartWatts(this.workout, this.ftp, this.intensity);
     }
     start() {
         const self = this;
