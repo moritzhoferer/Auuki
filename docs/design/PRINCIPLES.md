@@ -11,7 +11,7 @@ other screens use the same units. Reference mockup: `ride-v2/ride-v3-mockup.html
   selected trainer mode (white fill, dark text). The interval progress bar turns amber and
   blinks in the last 5 s before the next interval.
 - There is no brand colour. The main action and any selected state (primary buttons, play,
-  selected trainer mode, checked segments) are white with dark text (`--primary`); a highlighted
+  selected trainer mode, checked segments) are a light grey fill with dark text (`--primary`); a highlighted
   card gets a grey border; links are white and underlined. The workout zone colours (power
   zones 1–7) are data and keep their own scale.
 - Only the hero gets a tinted surface. Other surfaces are plain.
@@ -105,3 +105,25 @@ The other screens may scroll (they are lists), but they use the same units:
 | workout card (name and meta next to Ride, profile below) | 2 |
 | today's workout on the start screen | 2 (same card) |
 | section heading | text on the 8 px base, not a tile |
+
+## 10. Contrast by size
+
+The bigger the light area, the lower its contrast. A large near-white fill or a huge number at
+14:1 glares on the dark background; small text needs the contrast to stay sharp. WCAG only
+sets a floor (4.5:1, 7:1 for AAA), so the ceiling is ours. Every neutral comes from a token in
+`:root` in `src/css/app.css`; no hex values in rules.
+
+| Role | Token | vs `--bg` | Used for |
+|---|---|---|---|
+| Text | `--text` | 13.3 | body text, labels, icons, thin lines (gauge needle, ticks, power line) |
+| Display | `--text-display` | 11.0 | numbers of 48 px and more: 3 s power, countdown, elapsed, M field values |
+| Secondary | `--muted` | 7.0 | meta lines, units, hints |
+| Fill | `--primary` / `--primary-hover` | 9.8 / 11.8 | primary and play buttons, selected toggles and segments, progress bar |
+| Text on fill | `--on-primary` | 9.8 on the fill | |
+| Disabled | `--off` | 2.2 | not meant to be read |
+
+- Nothing is pure white, not even on hover: hover is one step brighter (`--primary-hover`).
+- Floors: small text ≥ 7:1, display numbers ≥ 7:1, secondary ≥ 4.5:1 on every surface it sits on.
+- Status colours (green, amber, red) keep their own values; they are the only saturated colour.
+- A new colour need gets a role token first, then a value. Check it with a contrast checker on
+  `--bg`, `--surface` and `--surface-2`.
