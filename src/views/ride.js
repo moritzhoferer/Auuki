@@ -149,6 +149,9 @@ class PacingBox extends RideView {
         const label = windowLabel(powerWindow);
 
         this.$power.textContent = power;
+        // instant power arrives several times a second, the averages once a
+        // second: the markers glide over the time until the next value
+        this.classList.toggle('instant', equals(powerWindow, 0));
         if(this.$unit) this.$unit.textContent = `W · ${label}`;
 
         // neutral until the ride starts, and again after stop
@@ -165,12 +168,14 @@ class PacingBox extends RideView {
         this.$status.textContent = statusText[statusKey(status)];
         this.$low.textContent    = powerTargetRange.low;
         this.$high.textContent   = powerTargetRange.high;
-        this.$needle.style.left  = `${gaugePosition(power, powerTargetRange, tolerance)}%`;
+        // the numbers are whole watts, the markers use the exact values so they
+        // move smoothly instead of stepping a watt at a time
+        this.$needle.style.left  = `${gaugePosition(powerDisplay, powerTargetRange, tolerance)}%`;
 
         if(powerLap > 0) {
             const lap = Math.round(powerLap);
             this.$avg.style.display = '';
-            this.$avg.style.left    = `${gaugePosition(lap, powerTargetRange, tolerance)}%`;
+            this.$avg.style.left    = `${gaugePosition(powerLap, powerTargetRange, tolerance)}%`;
             this.$avg.dataset.zone  = rangeStatus(lap, powerTargetRange, tolerance).zone;
         } else {
             this.$avg.style.display = 'none';
