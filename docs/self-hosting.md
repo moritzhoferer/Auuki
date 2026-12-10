@@ -134,6 +134,7 @@ Pull the new code, rebuild and copy the images, then restart on the server:
 
 ```bash
 git pull
+export GIT_COMMIT=$(git describe --always --dirty)    # stored as an image label
 COMPOSE_PROFILES=https DOCKER_DEFAULT_PLATFORM=linux/arm64 docker compose build
 docker save auuki-home auuki-caddy | ssh <user>@<server> docker load
 ssh <user>@<server> "cd auuki && docker compose up -d --no-build"
@@ -160,4 +161,7 @@ Useful commands on the server:
 docker compose ps                       # are both containers up?
 docker compose logs --tail 50 auuki     # app and API log
 docker compose restart caddy
+docker inspect $(docker compose ps -q auuki) \
+  --format '{{index .Config.Labels "org.opencontainers.image.revision"}}'
+                                        # commit the running app was built from
 ```

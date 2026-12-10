@@ -5,7 +5,11 @@
 # `https` profile (Caddy + DuckDNS certificate, see docs/self-hosting.md).
 services:
   auuki:
-    build: .
+    build:
+      context: .
+      labels:
+        # GIT_COMMIT=$(git describe --always --dirty) docker compose build
+        org.opencontainers.image.revision: ${GIT_COMMIT:-unknown}
     image: auuki-home
     restart: unless-stopped
     ports:
