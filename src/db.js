@@ -108,6 +108,7 @@ let db = {
     screen: 'loading',   // loading | riders | setup | start | library | ready | ride | summary | settings | editor
     sheet: '',           // '' | sensors | finish | pin | pin-change
     rideKind: 'workout', // workout | free
+    autoFinish: true,    // save the ride when the chosen workout ends, ready screen (app.js)
     notice: '',
     unsavedElapsed: null,  // moving time of a stopped ride whose save failed (app.js), for the retry
     sessionRider: '',
@@ -226,6 +227,8 @@ xf.reg('watch:stopped', (_, db) => {
     db.timeInRange = timeInRange.reset();
     db.powerTargetRange = {low: 0, high: 0};
 });
+xf.reg('ui:auto-finish-set', (value, db) => { db.autoFinish = Boolean(value); });
+
 xf.reg('workout:done', (_, db) => {
     db.powerTargetRange = {low: 0, high: 0};
 });

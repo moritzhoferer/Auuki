@@ -8,6 +8,7 @@ import { db } from '../../src/db.js';
 import {
     clampIntensity, scaleWatts, scaleRange,
     stepRange, hasRange, toleranceWatts, rangeStatus, gaugePosition, TimeInRange,
+    autoStartWatts, autoStartDefault,
 } from '../../src/models/range.js';
 
 const ftp = 295;
@@ -171,5 +172,28 @@ describe('workout intensity', () => {
         expect(scaleWatts(270, 105)).toBe(284);
         expect(scaleRange({low: 265, high: 275}, 95)).toEqual({low: 252, high: 261});
         expect(scaleRange({low: 0, high: 0}, 95)).toEqual({low: 0, high: 0});
+    });
+});
+
+describe('autoStartWatts', () => {
+    const ftp = 200;
+    const workout = (step) => ({intervals: [{duration: 60, steps: [{duration: 60, ...step}]}]});
+
+    test('low edge of a power range', () => {
+        expect(autoStartWatts(workout({powerLow: 0.5, powerHigh: 0.6}), ftp)).toBe(100);
+    });
+    test('low edge of the band around a single target', () => {
+        expect(autoStartWatts(workout({power: 0.5}), ftp)).toBe(97);
+    });
+    test('ramp down: the lower of both edges', () => {
+        expect(autoStartWatts(workout({powerLow: 0.7, powerHigh: 0.4}), ftp)).toBe(80);
+    });
+    test('scaled by the workout intensity', () => {
+        expect(autoStartWatts(workout({powerLow: 0.5, powerHigh: 0.6}), ftp, 90)).toBe(90);
+    });
+    test('first step without power: the default', () => {
+        expect(autoStartWatts(workout({slope: 2}), ftp)).toBe(autoStartDefault);
+        expect(autoStartWatts(undefined, ftp)).toBe(autoStartDefault);
+        expect(autoStartWatts({intervals: []}, ftp)).toBe(autoStartDefault);
     });
 });
