@@ -35,7 +35,7 @@ xf.sub('db:watchStatus', (status) => { document.body.dataset.watch = status; sho
 // again after a few seconds without one while riding. They stay open while stopped or
 // paused, and while one of them has keyboard focus. Hidden controls are inert, so Tab
 // never lands on a button nobody can see.
-const controlsHideAfter = 4000;
+const controlsHideAfter = 2000;
 let controlsTimer = 0;
 function setControls(open) {
     const $box      = document.querySelector('pacing-box');
