@@ -183,6 +183,9 @@ xf.sub('server:logged-out', async () => {
 
 // --- accounts ----------------------------------------------------------------------------
 
+// Connect outside Settings: open Settings, where the account view opens its form
+xf.sub('ui:account:connect', () => xf.dispatch('ui:screen', 'settings'));
+
 xf.sub('ui:intervals:connect', async ({apiKey, athleteId}) => {
     const result = await server.connectIntervals(apiKey, athleteId);
     if(!result.ok) {

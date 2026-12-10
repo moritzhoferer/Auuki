@@ -30,8 +30,8 @@ function uploadButtons(ride, rider) {
     if(ride.pending) return `<span class="status status--waiting">Waiting to sync</span>`;
     return Object.keys(services).map(service => {
         if(!rider?.[service]?.connected) {
-            return equals(service, 'garmin') ? `<button class="btn btn--ghost btn--small" data-action="screen" data-param="settings"
-                aria-label="Connect Garmin in settings to upload">Connect Garmin</button>` : '';
+            return equals(service, 'garmin') ? `<button class="btn btn--ghost btn--small" data-action="account:connect" data-param="garmin"
+                aria-label="Connect Garmin Connect to upload">Connect Garmin</button>` : '';
         }
         const status = ride.uploads?.[service] ?? 'none';
         if(equals(status, 'done')) {
@@ -108,8 +108,8 @@ function uploadRow(ride, rider, service) {
     if(equals(status, 'done')) return statusRow({iconName: service, label, status: 'Uploaded', on: true});
     if(!rider?.[service]?.connected) {
         return statusRow({iconName: service, label, status: 'Not connected',
-            action: `<button class="btn btn--ghost" data-action="screen" data-param="settings"
-                aria-label="Connect ${label} in settings">Connect</button>`});
+            action: `<button class="btn btn--ghost" data-action="account:connect" data-param="${html(service)}"
+                aria-label="Connect ${label}">Connect</button>`});
     }
     const failed = equals(status, 'failed');
     return statusRow({iconName: service, label, status: failed ? 'Upload failed' : 'Not uploaded yet',
