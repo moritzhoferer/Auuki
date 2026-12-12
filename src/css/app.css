@@ -1068,12 +1068,18 @@ ride-grid[data-strip] { column-gap: 12px; align-content: stretch; overflow: hidd
 ride-grid[data-strip] interval-block { justify-content: flex-start; padding: 2px 2px 0; }
 ride-grid[data-strip] .rp-interval--row { margin-top: auto; }
 ride-grid[data-strip] .rp-interval--countdown { font-size: 64px; }
+/* the next interval lines up with the mode and target bar beside it: one unit high,
+   the same border and corners, both on the bottom edge of the grid */
 ride-grid[data-strip] .rp-interval--next {
+    flex: none;
+    box-sizing: border-box;
+    height: var(--unit);
     margin-top: auto;
-    padding: 10px 12px;
+    padding: 0 12px;
+    align-items: center;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: var(--radius-tile);
+    border-radius: var(--radius-lg);
 }
 ride-grid[data-strip] .ride-fields { grid-auto-rows: minmax(0, 1fr); }
 ride-grid[data-strip] .ride-fields[data-size="m"] metric-tile { grid-row: auto; }
