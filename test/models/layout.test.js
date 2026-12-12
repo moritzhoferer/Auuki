@@ -190,3 +190,66 @@ describe('rideLayout edge cases', () => {
         }
     });
 });
+
+describe('rideLayout strip (short, wide window)', () => {
+    // the window minus the 56 px rail and the grid padding (16 at the sides, 10 top and bottom)
+    const stripBox = (w, h) => ({width: w - 56 - 32, height: h - 20});
+    const stripLayout = (w, h, primary, kind = 'workout') =>
+        rideLayout({...stripBox(w, h), kind, primary, secondary: totals, strip: true});
+    const keys = (l) => l.items.map(i => [i.key, i.col, i.row, i.span]);
+
+    test('workout: interval | pacing over the bar | fields | profile', () => {
+        const l = stripLayout(1366, 300, many);
+        expect(l.strip).toBe(true);
+        expect(l.columns).toHaveLength(4);
+        expect(keys(l)).toEqual([
+            ['interval', 1, 1, 2],
+            ['pacing', 2, 1, 1],
+            ['bar', 2, 2, 1],
+            ['fields', 3, 1, 2],
+            ['profile', 4, 1, 2],
+        ]);
+        expect(item(l, 'interval').next).toBe(true);
+        expect(item(l, 'pacing').step).toBe('s');
+        expect(l.compact).toBe(false);
+    });
+
+    test('all fields fit in their column, totals included', () => {
+        const l = stripLayout(1366, 300, many);
+        expect(item(l, 'fields')).toMatchObject({cols: 3, rows: 4, size: 's', fields: [...many, ...totals]});
+    });
+
+    test('few fields: fewer rows, M when a tile gets two rows', () => {
+        const l = stripLayout(1512, 360, few);
+        // 2 sensor fields + 4 totals: 3 × 2, each tile 170 px high, so M
+        expect(item(l, 'fields')).toMatchObject({cols: 3, rows: 2, size: 'm'});
+        // free ride without totals yet: two fields, each two rows high
+        const two = rideLayout({...stripBox(1512, 360), kind: 'free', primary: few, strip: true});
+        expect(item(two, 'fields')).toMatchObject({cols: 2, rows: 1, size: 'm'});
+    });
+
+    test('a taller strip gets a bigger pacing box', () => {
+        expect(item(stripLayout(1920, 430, many), 'pacing').step).toBe('m');
+    });
+
+    test('fields spread evenly over the columns that fit', () => {
+        // 5 sensor fields + 4 totals = 9: four columns fit, 3 × 3 spreads them evenly
+        expect(item(stripLayout(1920, 430, many.slice(0, 5)), 'fields')).toMatchObject({cols: 3, rows: 3});
+    });
+
+    test('free ride: elapsed | pacing over the bar | fields, no profile', () => {
+        const l = stripLayout(1512, 360, many, 'free');
+        expect(l.columns).toHaveLength(3);
+        expect(keys(l).map(k => k[0])).toEqual(['elapsed', 'pacing', 'bar', 'fields']);
+    });
+
+    test('too short for the smallest pacing box: compact', () => {
+        expect(stripLayout(1366, 260, many).compact).toBe(true);
+    });
+});
+
+test('strip without fields: the other columns share the room', () => {
+    const l = rideLayout({width: 1278, height: 280, kind: 'workout', primary: [], secondary: [], strip: true});
+    expect(l.columns).toEqual([0.9, 1.15, 1.1]);
+    expect(l.items.map(i => [i.key, i.col])).toEqual([['interval', 1], ['pacing', 2], ['bar', 2], ['profile', 3]]);
+});

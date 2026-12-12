@@ -321,11 +321,19 @@ rider-chip { display: flex; }
 .rider-chip:hover { background: var(--surface-2); }
 
 .avatar {
-    display: inline-grid; place-items: center;
-    width: 32px; height: 32px;
+    --size: 32px;
+    display: inline-block;
+    width: var(--size); height: var(--size);
     border-radius: 50%;
     background: var(--muted); color: var(--on-primary);
     font-weight: 700; font-size: .9rem;
+    /* initials are capitals: the line box is trimmed to the cap height and pushed
+       down by half the room left, so the letters themselves sit in the middle of the
+       circle (a grid or flex box would centre the room for descenders too) */
+    text-align: center;
+    line-height: 1;
+    text-box: trim-both cap alphabetic;
+    padding-top: calc((var(--size) - 1cap) / 2);
     flex: none;
 }
 
@@ -387,8 +395,9 @@ main { padding: var(--pad); }
 }
 .rider-btn:hover { border-color: var(--muted); }
 .rider-btn[aria-pressed="true"] { border-color: var(--text); }
-.rider-btn .avatar { width: 64px; height: 64px; font-size: 1.4rem; }
-.avatar--add { background: var(--surface-2); color: var(--muted); }
+.rider-btn .avatar { --size: 64px; font-size: 1.4rem; }
+/* an icon, not letters: centred as a box */
+.avatar--add { display: inline-grid; place-items: center; padding: 0; background: var(--surface-2); color: var(--muted); }
 .rider-btn .icon { width: 14px; height: 14px; }
 /* PIN lock as a badge on the avatar, so it adds no row to the tile */
 .rider-btn--avatar { position: relative; display: inline-grid; }
@@ -874,7 +883,7 @@ ride-profile svg { width: 100%; flex: 1; min-height: 0; display: block; }
 .rp-profile--now { stroke: var(--text); stroke-width: 2; }
 .rp-profile--times { display: flex; justify-content: space-between; color: var(--muted); font-size: .7rem; line-height: 13px; font-variant-numeric: tabular-nums; }
 
-/* controls over the pacing box: stop, previous, play/pause, next */
+/* controls over the pacing box (over the profile in a strip workout): stop, previous, play/pause, next */
 .rp-controls {
     position: absolute; inset: 0; z-index: 1;
     display: flex; align-items: center; justify-content: center;
@@ -884,7 +893,12 @@ ride-profile svg { width: 100%; flex: 1; min-height: 0; display: block; }
     opacity: 0; pointer-events: none;
     transition: opacity .15s;
 }
-pacing-box[data-controls] .rp-controls { opacity: 1; pointer-events: auto; }
+.rp-controls[data-open] { opacity: 1; pointer-events: auto; }
+ride-profile { position: relative; }
+ride-profile .rp-controls { border-radius: calc(var(--radius-lg) - 1px); }
+ride-profile ride-controls { gap: 8px; }
+ride-profile ride-controls .btn--icon { width: 52px; height: 52px; }
+ride-profile ride-controls .btn--play { width: 64px; }
 ride-controls { display: flex; align-items: center; justify-content: center; gap: 10px; }
 ride-controls .btn--icon { width: 60px; height: 60px; }
 ride-controls .btn--play { width: 76px; }
@@ -900,8 +914,34 @@ ride-controls .btn--icon .icon { width: 22px; height: 22px; }
     background: var(--surface);
     box-shadow: inset 0 1px 0 var(--border);
 }
-.ride-bar .segmented { flex: none; }
-.ride-bar .segmented .btn { min-height: 44px; }
+
+/* trainer mode: one button, the menu opens upwards over the ride */
+mode-menu { position: relative; flex: none; display: flex; }
+.mode-menu--toggle { gap: 4px; padding: 0 8px 0 12px; font-size: .85rem; font-weight: 700; letter-spacing: .05em; }
+.mode-menu--toggle .icon { width: 1.1em; height: 1.1em; color: var(--muted); }
+.mode-menu--list {
+    position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 20;
+    width: min(310px, calc(100vw - 24px)); padding: 6px;
+    display: flex; flex-direction: column; gap: 2px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+}
+.mode-menu--item {
+    display: flex; align-items: center; gap: 10px;
+    min-height: 44px; padding: 6px 10px;
+    border: none; border-radius: var(--radius);
+    background: transparent; color: var(--text);
+    font: inherit; text-align: left; cursor: pointer;
+}
+.mode-menu--item:hover, .mode-menu--item[aria-checked="true"] { background: var(--surface-3); }
+.mode-menu--check { visibility: hidden; }
+.mode-menu--item[aria-checked="true"] .mode-menu--check { visibility: visible; }
+.mode-menu--text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.mode-menu--name { font-weight: 700; }
+.mode-menu--tip { color: var(--muted); font-size: .8rem; }
+.mode-menu--item kbd { padding: 0 6px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); font: inherit; font-size: .75rem; }
 target-stepper { flex: 1; max-width: 420px; display: flex; align-items: center; gap: 6px; min-width: 0; }
 .stepper--value { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 60px; line-height: 1.1; }
 .stepper--label { color: var(--muted); font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; }
@@ -1002,9 +1042,72 @@ button.editor--td { cursor: pointer; }
 @media (max-width: 420px) {
     .sensor-row { gap: 10px; }
     .di2-help, .tyre-pick { padding-left: 36px; }
-    .ride-bar .segmented--small .btn { padding: 0 8px; }
     target-stepper { gap: 4px; }
 }
+
+/* ---------- strip: a short, wide window (a browser split under a video) ----------
+   The same query as stripQuery in models/layout.js: keep the two the same.
+   The app bar becomes a rail on the left with the connected sensors only, the ride
+   grid one row of columns, the mode and target bar under the pacing box. */
+
+@media (max-height: 559px) and (min-aspect-ratio: 12/5) {
+    body[data-screen="ride"] {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+    body[data-screen="ride"] > .app-bar {
+        grid-column: 1; grid-row: 1 / -1;
+        flex-direction: column;
+        width: 56px; height: auto;
+        padding: 6px 0;
+        border-bottom: none; border-right: 1px solid var(--border);
+    }
+    body[data-screen="ride"] > .notice { grid-column: 2; grid-row: 1; }
+    body[data-screen="ride"] main { grid-column: 2; grid-row: 2; }
+    body[data-screen="ride"] .app-bar--title { display: none; }
+    body[data-screen="ride"] .app-bar--home { padding: 0; width: 44px; justify-content: center; }
+    body[data-screen="ride"] .app-bar--sensors { flex: 1; min-height: 0; flex-direction: column; justify-content: center; }
+    body[data-screen="ride"] .sensor-status { flex-direction: column; gap: 12px; width: 44px; height: auto; padding: 10px 0; overflow: hidden; }
+    body[data-screen="ride"] .sensor-status--icon:not([data-status="on"]):not([data-status="connecting"]) { display: none; }
+    body[data-screen="ride"] .sensor-status--more { padding: 0; border-left: none; }
+}
+
+ride-grid[data-strip] { column-gap: 12px; align-content: stretch; overflow: hidden; }
+ride-grid[data-strip] interval-block { justify-content: flex-start; padding: 2px 2px 0; }
+ride-grid[data-strip] .rp-interval--row { margin-top: auto; }
+/* the workout name over the step name: the app bar that shows it elsewhere is a rail here */
+.rp-interval--workout { display: none; }
+ride-grid[data-strip] .rp-interval--workout {
+    display: block; margin-bottom: -4px;
+    color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .05em;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+ride-grid[data-strip] .rp-interval--countdown { font-size: 64px; }
+/* the next interval lines up with the mode and target bar beside it: one unit high,
+   the same border and corners, both on the bottom edge of the grid */
+ride-grid[data-strip] .rp-interval--next {
+    flex: none;
+    box-sizing: border-box;
+    height: var(--unit);
+    margin-top: auto;
+    padding: 0 12px;
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+}
+ride-grid[data-strip] .ride-fields { grid-auto-rows: minmax(0, 1fr); }
+ride-grid[data-strip] .ride-fields[data-size="m"] metric-tile { grid-row: auto; }
+ride-grid[data-strip] > .ride-bar {
+    min-height: 0;
+    padding: 0 9px;
+    gap: 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: none;
+}
+ride-grid[data-strip] > .ride-bar target-stepper { max-width: none; }
 
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }

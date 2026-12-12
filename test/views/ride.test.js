@@ -200,21 +200,60 @@ describe('<target-stepper>', () => {
 });
 
 describe('trainer lock in the ride bar', () => {
-    test('mode buttons are disabled in a free ride without a trainer', () => {
-        document.body.innerHTML = `<footer class="ride-bar"><div class="segmented">
-            <button class="btn">ERG</button><button class="btn">SLOPE</button></div></footer>`;
-        const $btns = [...document.querySelectorAll('.ride-bar .btn')];
+    test('the mode menu is disabled in a free ride without a trainer', async () => {
+        document.body.innerHTML = `<footer class="ride-bar"><mode-menu></mode-menu></footer>`;
+        const $toggle = document.querySelector('.mode-menu--toggle');
 
-        setDb({rideKind: 'free', sensors: {}});
-        expect($btns.every(b => b.disabled)).toBe(true);
+        setDb({rideKind: 'free', sensors: {}}); await frame();
+        expect($toggle.disabled).toBe(true);
         expect(document.body.hasAttribute('data-trainer-locked')).toBe(true);
 
-        setDb({sensors: {trainer: {status: 'on'}}});
-        expect($btns.some(b => b.disabled)).toBe(false);
+        setDb({sensors: {trainer: {status: 'on'}}}); await frame();
+        expect($toggle.disabled).toBe(false);
 
-        setDb({rideKind: 'workout', sensors: {}});
-        expect($btns.some(b => b.disabled)).toBe(false);
+        setDb({rideKind: 'workout', sensors: {}}); await frame();
+        expect($toggle.disabled).toBe(false);
         expect(document.body.hasAttribute('data-trainer-locked')).toBe(false);
+    });
+});
+
+describe('<mode-menu>', () => {
+    const $ = (s) => document.querySelector(s);
+    let events;
+    const record = (e) => events.push(e.detail.data);
+
+    beforeEach(() => {
+        events = [];
+        document.body.innerHTML = `<mode-menu></mode-menu>`;
+        window.addEventListener('ui:mode-set', record);
+    });
+    afterEach(() => window.removeEventListener('ui:mode-set', record));
+
+    test('shows the current mode and opens a menu with all three', async () => {
+        setDb({mode: 'sim', rideKind: 'workout'}); await frame();
+        expect($('.mode-menu--current').textContent).toBe('SLOPE');
+        expect($('.mode-menu--list').hidden).toBe(true);
+
+        $('.mode-menu--toggle').click();
+        expect($('.mode-menu--list').hidden).toBe(false);
+        expect($('.mode-menu--toggle').getAttribute('aria-expanded')).toBe('true');
+        const checked = [...document.querySelectorAll('.mode-menu--item')].map(i => i.getAttribute('aria-checked'));
+        expect(checked).toEqual(['false', 'false', 'true']);
+    });
+
+    test('picking a mode sets it and closes the menu', async () => {
+        setDb({mode: 'sim', rideKind: 'workout'}); await frame();
+        $('.mode-menu--toggle').click();
+        $('.mode-menu--item[data-param="erg"]').click();
+        expect(events).toEqual(['erg']);
+        expect($('.mode-menu--list').hidden).toBe(true);
+    });
+
+    test('Escape closes the menu', async () => {
+        setDb({mode: 'erg', rideKind: 'workout'}); await frame();
+        $('.mode-menu--toggle').click();
+        $('.mode-menu--item').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+        expect($('.mode-menu--list').hidden).toBe(true);
     });
 });
 

@@ -141,11 +141,62 @@ function wide(rows, width, kind, primary, secondary) {
     return {rows, wide: true, items, spare: Math.max(0, rows - used)};
 }
 
-// {width, height, kind: 'workout'|'free', primary: [field], secondary: [field]}
-// -> {rows, unit, wide, items: [{key, col, row, span, step?, size?, cols?, fields?, next?}], spare}
+// strip: a short, wide window, like a browser split stacked under a video. The app bar
+// is a rail on the left (app.css) and the grid is one row of columns:
+//   workout: interval | pacing over the mode and target bar | fields | profile
+//   free:    elapsed  | pacing over the mode and target bar | fields
+// Two grid rows: everything spans both, except pacing (row 1) and the bar (row 2, one unit).
+// stripQuery is repeated in app.css: keep the two the same.
+const stripQuery = '(max-height: 559px) and (min-aspect-ratio: 12/5)';
+const stripShares = {workout: [0.9, 1.15, 1.35, 1.1], free: [0.8, 1.1, 2.2]};
+
+function strip(height, width, kind, primary, secondary) {
+    const workout = kind !== 'free';
+    const all = [...primary, ...secondary];
+    // no fields (no sensor yet): the other columns share their room
+    const fieldCol = all.length ? 2 : -1;
+    const shares = stripShares[workout ? 'workout' : 'free'].filter((_, i) => i !== 2 || all.length);
+    const total = shares.reduce((a, s) => a + s, 0);
+    const inner = width - columnGap * (shares.length - 1);
+    const widths = shares.map(s => inner * s / total);
+
+    // the pacing box gets what the bar leaves; its step is the biggest whose content fits
+    const pacingHeight = height - unit - gap;
+    const step = pacingSteps.find(x => x * row - gap <= pacingHeight && pacingFits(x, widths[1])) ??
+                 pacingSteps.at(-1);
+
+    // fields fill their column: as many columns as fit, then the tiles spread evenly
+    // (9 fields in 4 columns become 3 × 3), the rows stretch to the height. Tiles two
+    // rows high or more use the M size.
+    const fieldRowsMax = Math.max(1, rowsFor(height));
+    const colsMax = fieldCol < 0 ? 1 : perRow(widths[fieldCol], minField.s);
+    const fieldRows = Math.max(1, Math.min(fieldRowsMax, Math.ceil(all.length / colsMax)));
+    const cols = Math.min(colsMax, Math.max(1, Math.ceil(all.length / fieldRows)));
+    const fields = all.slice(0, cols * fieldRows);
+    const size = (height + gap) / fieldRows >= 2 * row ? 'm' : 's';
+
+    const items = [
+        {key: workout ? 'interval' : 'elapsed', col: 1, row: 1, span: 2, next: workout},
+        {key: 'pacing', col: 2, row: 1, span: 1, step: stepName[step]},
+        {key: 'bar', col: 2, row: 2, span: 1},
+    ];
+    if(fields.length) {
+        items.push({key: 'fields', col: 3, row: 1, span: 2, size, cols, rows: fieldRows, fields});
+    }
+    if(workout) items.push({key: 'profile', col: shares.length, row: 1, span: 2});
+    return {
+        rows: 2, wide: false, strip: true, columns: shares, items, spare: 0,
+        compact: pacingHeight < pacingSteps.at(-1) * row - gap,
+    };
+}
+
+// {width, height, kind: 'workout'|'free', primary: [field], secondary: [field], strip: bool}
+// -> {rows, unit, wide, strip, items: [{key, col, row, span, step?, size?, cols?, fields?, next?}], spare}
 // width and height are the ride grid's content box. secondary (ride totals) joins the fields when there is room.
 // unit is the row height in px: 64, or less on screens too short for minRows (phone in landscape).
-function rideLayout({width, height, kind = 'workout', primary = [], secondary = []} = {}) {
+// strip (the window matches stripQuery) puts everything in one row of columns, see strip().
+function rideLayout({width, height, kind = 'workout', primary = [], secondary = [], strip: isStrip = false} = {}) {
+    if(isStrip) return {...strip(height, width, kind, primary, secondary), unit};
     let rows = rowsFor(height);
     let rowUnit = unit;
     if(rows < minRows) {
@@ -160,6 +211,7 @@ function rideLayout({width, height, kind = 'workout', primary = [], secondary = 
 
 export {
     rideLayout,
+    stripQuery,
     rowsFor,
     perRow,
     unit,

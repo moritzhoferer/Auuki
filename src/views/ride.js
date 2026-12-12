@@ -7,7 +7,7 @@ import {
     workoutDuration, workoutPosition, profileBlocks, smooth, stepLabel, intervalTarget,
 } from '../models/profile.js';
 import { availableFields } from '../models/fields.js';
-import { rideLayout } from '../models/layout.js';
+import { rideLayout, stripQuery } from '../models/layout.js';
 import { trainerLocked } from '../models/sensors.js';
 import { windowLabel } from '../models/power-window.js';
 
@@ -18,30 +18,29 @@ import { windowLabel } from '../models/power-window.js';
 
 xf.sub('db:rideKind', (kind) => { document.body.dataset.rideKind = kind; syncTrainerLock(); });
 
-// a free ride without a smart trainer: the mode buttons in the ride bar and the
+// a free ride without a smart trainer: the mode menu in the ride bar and the
 // stepper are disabled (and E/R/S and the arrows ignored) until a trainer connects.
-// body[data-trainer-locked] is what keyboard.js and the stepper read.
+// body[data-trainer-locked] is what keyboard.js reads; <mode-menu> and the stepper check it themselves.
 let sensorStatus = {};
 function syncTrainerLock() {
     const locked = trainerLocked(sensorStatus, document.body.dataset.rideKind);
     document.body.toggleAttribute('data-trainer-locked', locked);
-    for(const $btn of document.querySelectorAll('.ride-bar .segmented .btn')) $btn.disabled = locked;
 }
 xf.sub('db:sensors', (status) => { sensorStatus = status ?? {}; syncTrainerLock(); });
 // started | paused | stopped, for parts of the page that change during a ride
 xf.sub('db:watchStatus', (status) => { document.body.dataset.watch = status; showControls(); });
 
-// the ride controls over the pacing box (.rp-controls): shown on any input, hidden
+// the ride controls (.rp-controls) over the pacing box, or over the profile in the
+// strip layout so they never cover the mode and target bar: shown on any input, hidden
 // again after a few seconds without one while riding. They stay open while stopped or
 // paused, and while one of them has keyboard focus. Hidden controls are inert, so Tab
 // never lands on a button nobody can see.
-const controlsHideAfter = 2000;
+const controlsHideAfter = 3000;
 let controlsTimer = 0;
 function setControls(open) {
-    const $box      = document.querySelector('pacing-box');
     const $controls = document.querySelector('.rp-controls');
-    if(!$box || !$controls) return;
-    $box.toggleAttribute('data-controls', open);
+    if(!$controls) return;
+    $controls.toggleAttribute('data-open', open);
     $controls.inert = !open;
 }
 function hideControls() {
@@ -432,6 +431,80 @@ customElements.define('target-stepper', TargetStepper);
 
 
 //
+// <mode-menu>
+// the trainer mode as one button; it opens a menu with the three modes. Replaces the
+// ERG / RES / SLOPE buttons so the target stepper gets the room. E, R and S still work.
+//
+const modeOptions = [
+    {mode: 'erg',        short: 'ERG',   name: 'ERG',        tip: 'The trainer holds the target power', key: 'E'},
+    {mode: 'resistance', short: 'RES',   name: 'Resistance', tip: 'A fixed resistance, you set the power', key: 'R'},
+    {mode: 'sim',        short: 'SLOPE', name: 'Slope',      tip: 'Ride a slope and pace yourself', key: 'S'},
+];
+
+class ModeMenu extends RideView {
+    props() {
+        return ['mode', 'sensors', 'rideKind'];
+    }
+    config() {
+        this.innerHTML = `<button class="btn mode-menu--toggle" aria-haspopup="true" aria-expanded="false"><span class="mode-menu--current"></span>${icon('chevron')}</button>
+            <div class="mode-menu--list" role="menu" aria-label="Trainer mode" hidden>
+                ${modeOptions.map(m => `<button class="mode-menu--item" role="menuitemradio" aria-checked="false"
+                    data-action="mode-set" data-param="${m.mode}">${icon('check', 'mode-menu--check')}<span class="mode-menu--text"><span class="mode-menu--name">${m.name}</span><span class="mode-menu--tip">${m.tip}</span></span><kbd>${m.key}</kbd></button>`).join('')}
+            </div>`;
+        this.$toggle  = this.querySelector('.mode-menu--toggle');
+        this.$current = this.querySelector('.mode-menu--current');
+        this.$list    = this.querySelector('.mode-menu--list');
+        this.$items   = [...this.querySelectorAll('.mode-menu--item')];
+
+        this.$toggle.addEventListener('click', () => this.open(this.$list.hidden), this.signal);
+        // picking a mode closes the menu; the [data-action] click handler (ui.js) sets it
+        this.$list.addEventListener('click', (e) => {
+            if(e.target.closest('.mode-menu--item')) this.open(false, true);
+        }, this.signal);
+        document.addEventListener('pointerdown', (e) => {
+            if(!this.contains(e.target)) this.open(false);
+        }, this.signal);
+        this.addEventListener('keydown', (e) => {
+            if(this.$list.hidden) return;
+            if(equals(e.key, 'Escape')) {
+                e.stopPropagation();
+                this.open(false, true);
+            } else if(equals(e.key, 'ArrowDown') || equals(e.key, 'ArrowUp')) {
+                // move between the items instead of changing the target
+                e.preventDefault();
+                e.stopPropagation();
+                const i = this.$items.indexOf(document.activeElement);
+                const next = (i + (equals(e.key, 'ArrowDown') ? 1 : -1) + this.$items.length) % this.$items.length;
+                this.$items[next].focus();
+            }
+        }, this.signal);
+    }
+    open(open, refocus = false) {
+        if(open && this.$toggle.disabled) return;
+        this.$list.hidden = !open;
+        this.$toggle.setAttribute('aria-expanded', String(open));
+        if(open) (this.$items.find($i => equals($i.getAttribute('aria-checked'), 'true')) ?? this.$items[0]).focus();
+        else if(refocus) this.$toggle.focus();
+    }
+    render() {
+        const current = modeOptions.find(m => equals(m.mode, this.data.mode)) ?? modeOptions[0];
+        const locked = trainerLocked(this.data.sensors, this.data.rideKind);
+        this.$current.textContent = current.short;
+        this.$toggle.disabled = locked;
+        this.$toggle.setAttribute('aria-label', locked ?
+            'Connect a smart trainer to choose a mode' :
+            `Trainer mode: ${current.name}. Change mode`);
+        for(const $item of this.$items) {
+            $item.setAttribute('aria-checked', String(equals($item.dataset.param, current.mode)));
+        }
+        if(locked) this.open(false);
+    }
+}
+
+customElements.define('mode-menu', ModeMenu);
+
+
+//
 // <ride-controls>
 // finish (opens the finish sheet), previous interval, play/pause, skip (lap in free ride)
 //
@@ -491,13 +564,33 @@ class RideGrid extends RideView {
         this.tiles  = new Map();   // field key -> <metric-tile>
         this.groups = [];          // .ride-fields blocks
         this.$profile = this.querySelector('[data-tile="profile"]');
+        this.$pacing  = this.querySelector('[data-tile="pacing"]');
         this.last = '';
         this.observer = new ResizeObserver(() => this.update());
         this.observer.observe(this);
+        // the strip layout follows the window, not the grid (its own size changes with it)
+        this.stripMedia = window.matchMedia(stripQuery);
+        this.stripMedia.addEventListener('change', () => this.update(), this.signal);
     }
     disconnectedCallback() {
         super.disconnectedCallback();
         this.observer?.disconnect();
+    }
+    // the mode and target bar sits under the grid, or in it (under the pacing box) in the
+    // strip; the ride controls cover the pacing box, or the profile in a strip workout
+    arrange(layout, kind) {
+        const $bar = this.$bar ??= this.parentElement?.querySelector('.ride-bar');
+        if($bar) {
+            if(layout.strip && !equals($bar.parentElement, this)) this.appendChild($bar);
+            if(!layout.strip && equals($bar.parentElement, this)) {
+                $bar.style.gridColumn = '';
+                $bar.style.gridRow = '';
+                this.after($bar);
+            }
+        }
+        const $controls = this.$controls ??= this.querySelector('.rp-controls');
+        const host = layout.strip && equals(kind, 'workout') ? this.$profile : this.$pacing;
+        if($controls && host && !equals($controls.parentElement, host)) host.appendChild($controls);
     }
     size() {
         const style = getComputedStyle(this);
@@ -534,14 +627,20 @@ class RideGrid extends RideView {
         const primary   = kind === 'free' ? keys([...this.primary, ...this.secondary]) : keys(this.primary);
         const secondary = kind === 'free' ? [] : keys(this.secondary);
 
-        const layout = rideLayout({width, height, kind, primary, secondary});
+        const strip = this.stripMedia.matches;
+        const layout = rideLayout({width, height, kind, primary, secondary, strip});
         const key = JSON.stringify(layout);
         if(equals(key, this.last)) return;
         this.last = key;
 
+        this.arrange(layout, kind);
         this.toggleAttribute('data-wide', layout.wide);
+        this.toggleAttribute('data-strip', Boolean(layout.strip));
         this.style.setProperty('--unit', `${layout.unit}px`);
-        this.toggleAttribute('data-compact', layout.unit < 64);
+        this.toggleAttribute('data-compact', layout.unit < 64 || Boolean(layout.compact));
+        this.style.gridTemplateColumns = layout.strip ?
+            layout.columns.map(c => `minmax(0, ${c}fr)`).join(' ') : '';
+        this.style.gridTemplateRows = layout.strip ? 'minmax(0, 1fr) var(--unit)' : '';
         const place = ($el, item) => {
             $el.hidden = false;
             $el.style.gridColumn = item.col;
@@ -556,6 +655,7 @@ class RideGrid extends RideView {
                 place($group, item);
                 $group.dataset.size = item.size;
                 $group.style.gridTemplateColumns = `repeat(${item.cols}, minmax(0, 1fr))`;
+                $group.style.gridTemplateRows = item.rows ? `repeat(${item.rows}, minmax(0, 1fr))` : '';
                 const shown = [...$group.children].map($t => $t.getAttribute('field')).join(',');
                 if(!equals(shown, item.fields.join(','))) {
                     $group.replaceChildren(...item.fields.map(k => this.tile(k)));
