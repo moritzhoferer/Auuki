@@ -82,6 +82,14 @@ So a tall phone shows more fields and a readable profile instead of one huge num
 
 Leftover space is less than one row and goes to the bottom. It is never spread between tiles.
 
+**Strip (short and wide: height < 560 px and width ≥ 2.4 × height)**, e.g. a browser
+split stacked under a video. The app bar becomes a 56 px rail on the left (logo,
+connected sensors only, rider) and the grid is one row of columns:
+- workout: interval with the next line | pacing box over the mode and target bar | fields | profile
+- free ride: elapsed | pacing box over the bar | fields (with the totals)
+- the bar is one unit high; the other tiles share the rest of the height
+- fields fill their column: as few columns as fit them all, M when a tile gets two rows
+
 ## 7. Only show what has a source
 
 A field appears only when a connected sensor (or the ride itself) provides it. No `--` tiles.
@@ -90,9 +98,12 @@ Order: heart rate, cadence, then the other sensors in the sensor order, then rid
 ## 8. Controls
 
 - Every button is 44 px high and has an aria-label or tooltip.
-- Mode and the − target + stepper are always visible in the bottom bar (one row).
-- Stop, previous, pause and next live in an overlay over the pacing box: it appears on
-  mouse move, tap or key press and hides after 4 s; paused keeps it open.
+- The − target + stepper is always visible in the bottom bar (one row; under the pacing
+  box in the strip). The mode is one button next to it that opens a menu (ERG,
+  Resistance, Slope); E, R and S still switch directly.
+- Stop, previous, pause and next live in an overlay over the pacing box (over the
+  profile in a strip workout, so it never covers the bar): it appears on mouse move,
+  tap or key press and hides after 3 s; paused keeps it open.
 
 ## 9. Carry it over
 
