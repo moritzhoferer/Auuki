@@ -321,11 +321,19 @@ rider-chip { display: flex; }
 .rider-chip:hover { background: var(--surface-2); }
 
 .avatar {
-    display: inline-grid; place-items: center;
-    width: 32px; height: 32px;
+    --size: 32px;
+    display: inline-block;
+    width: var(--size); height: var(--size);
     border-radius: 50%;
     background: var(--muted); color: var(--on-primary);
     font-weight: 700; font-size: .9rem;
+    /* initials are capitals: the line box is trimmed to the cap height and pushed
+       down by half the room left, so the letters themselves sit in the middle of the
+       circle (a grid or flex box would centre the room for descenders too) */
+    text-align: center;
+    line-height: 1;
+    text-box: trim-both cap alphabetic;
+    padding-top: calc((var(--size) - 1cap) / 2);
     flex: none;
 }
 
@@ -387,8 +395,9 @@ main { padding: var(--pad); }
 }
 .rider-btn:hover { border-color: var(--muted); }
 .rider-btn[aria-pressed="true"] { border-color: var(--text); }
-.rider-btn .avatar { width: 64px; height: 64px; font-size: 1.4rem; }
-.avatar--add { background: var(--surface-2); color: var(--muted); }
+.rider-btn .avatar { --size: 64px; font-size: 1.4rem; }
+/* an icon, not letters: centred as a box */
+.avatar--add { display: inline-grid; place-items: center; padding: 0; background: var(--surface-2); color: var(--muted); }
 .rider-btn .icon { width: 14px; height: 14px; }
 /* PIN lock as a badge on the avatar, so it adds no row to the tile */
 .rider-btn--avatar { position: relative; display: inline-grid; }
