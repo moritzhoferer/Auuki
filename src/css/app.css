@@ -738,12 +738,12 @@ ride-grid[data-compact] .rp-stats { display: none; }
 .ride-power { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) max(46px, var(--unit)); gap: var(--gap); }
 .ride-metrics { display: grid; grid-template-rows: subgrid; }
 .ride-fields[hidden] { display: none; }
-interval-block { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0 2px; }
+interval-block { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 2px; }
 .rp-interval--head { display: flex; align-items: baseline; gap: 12px; min-height: 1.2em; }
 .rp-interval--label { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rp-interval--elapsed { margin-left: auto; color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rp-interval--row { display: flex; align-items: baseline; gap: 8px; }
-.rp-interval--countdown { color: var(--text-display); font-size: 52px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.rp-interval--countdown { color: var(--text-display); font-size: 48px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 ride-grid[data-wide] .rp-interval--countdown { font-size: 64px; }
 .rp-interval--left { color: var(--muted); font-weight: 600; }
 interval-block.final .rp-interval--countdown { color: var(--near); }
@@ -753,9 +753,8 @@ interval-block.final .rp-interval--countdown { color: var(--near); }
 interval-block.final .rp-interval--progress-bar { background: var(--near); animation: final-blink 1s ease-in-out infinite; }
 @keyframes final-blink { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { interval-block.final .rp-interval--progress-bar { animation: none; } }
-.rp-interval--next { display: flex; align-items: baseline; gap: 8px; font-size: .9rem; }
-.rp-interval--next .rp-next--what { flex: 1; font-weight: 600; }
-interval-block.final .rp-interval--next :is(.tile--label, .rp-next--what) { color: var(--near); }
+.rp-interval--next { font-size: .9rem; }
+interval-block.final .rp-interval--next > span { color: var(--near); }
 
 .ride-elapsed { display: flex; flex-direction: column; justify-content: center; padding: 0 2px; }
 .ride-elapsed--value { color: var(--text-display); font-size: 64px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -.02em; }
@@ -868,10 +867,15 @@ lap-power-status[data-zone="near"] { color: var(--near); }
 lap-power-status[data-zone="out"]  { color: var(--out); }
 
 /* Next interval stays with the current interval. */
-next-interval { display: flex; align-items: baseline; gap: 10px; min-width: 0; font-variant-numeric: tabular-nums; }
-.rp-next--what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rp-next--label:not(:empty)::after { content: ' · '; }
-.rp-next--target { color: var(--text); font-weight: 700; white-space: nowrap; }
+next-interval {
+    display: grid; grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline; align-content: center; gap: 2px 8px;
+    min-width: 0; line-height: 1.2; font-variant-numeric: tabular-nums;
+}
+.rp-next--label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-next--label, .rp-next--duration { font-weight: 600; }
+.rp-next--target { justify-self: end; color: var(--text); font-weight: 700; white-space: nowrap; }
+.rp-next--duration:empty, .rp-next--target:empty { display: none; }
 
 /* profile: 1 to 3 rows, the drawing takes what the times leave */
 ride-profile { display: flex; flex-direction: column; gap: 3px; }
@@ -1077,7 +1081,7 @@ ride-grid[data-strip] .rp-interval--row { margin-top: auto; }
 /* Keep the workout name with the interval when the app bar becomes a rail. */
 .rp-interval--workout {
     display: block; flex: none;
-    color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .05em;
+    color: var(--muted); font-size: .8rem; line-height: 1.2; text-transform: uppercase; letter-spacing: .05em;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 ride-grid[data-strip] .rp-interval--countdown { font-size: clamp(28px, 22cqi, 64px); }
@@ -1089,7 +1093,6 @@ ride-grid[data-strip] .rp-interval--next {
     height: var(--unit);
     margin-top: auto;
     padding: 0 12px;
-    align-items: center;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
@@ -1098,13 +1101,9 @@ ride-grid[data-strip] .ride-fields { grid-auto-rows: minmax(0, 1fr); }
 ride-grid[data-strip] .ride-fields[data-size="m"] metric-tile { grid-row: auto; }
 @container (max-width: 170px) {
     ride-grid[data-strip] .rp-interval--next {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-        align-content: center;
-        gap: 2px 6px;
-        padding: 0 6px;
+        gap: 2px 4px; padding-inline: 6px;
+        font-size: clamp(.65rem, 10.5cqi, .9rem);
     }
-    ride-grid[data-strip] .rp-next--target { grid-column: 2; }
 }
 
 @media (prefers-reduced-motion: reduce) {
