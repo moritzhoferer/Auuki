@@ -19,8 +19,8 @@ const stepName = {3: 's', 4: 'm', 5: 'l', 7: 'xl'};
 // the column width each step needs for a four-digit power (up to 1999 W); the unit is on the status line
 const pacingWidth = {3: 192, 4: 264, 5: 360, 7: 580};
 const pacingFits = (step, width) => width >= pacingWidth[step];
-// the least any ride shows: interval (or elapsed) 2 rows + the smallest pacing box
-const minRows = 2 + pacingSteps.at(-1);
+// The smallest ride layout has two context rows, three gauge rows, and one trainer row.
+const minRows = 2 + pacingSteps.at(-1) + 1;
 const minUnit = 32;         // below this rows are not shrunk any further
 
 // Number -> Int
@@ -35,8 +35,11 @@ function group(size, fields, width) {
     return {size, fields, cols, span: fields.length ? Math.ceil(fields.length / cols) * fieldRows[size] : 0};
 }
 
-const pacing = (row, span) => ({key: 'pacing', col: 1, row, span, step: stepName[span]});
-const fieldsItem = (col, row, g) => ({key: 'fields', col, row, span: g.span, size: g.size, cols: g.cols, fields: g.fields});
+// The power section reserves its last row for the trainer controls.
+const power = (row, gaugeRows) => ({key: 'power', col: 1, row, span: gaugeRows + 1, step: stepName[gaugeRows]});
+const fieldsItem = (col, row, groups) => ({
+    key: 'fields', col, row, span: groups.reduce((sum, g) => sum + g.span, 0), groups,
+});
 
 // narrow: one column, top to bottom. The pacing box starts at S and grows in turns with
 // the fields and the profile, so a tall phone shows more than one big number.
@@ -47,8 +50,8 @@ function narrow(rows, width, kind, primary, secondary) {
     // the smallest pacing box next to as many primary field rows as fit
     const fit = (profileMin) => {
         let fr = fieldRowsFor(primary.length);
-        while(2 + pacingSteps.at(-1) + fr + profileMin > rows && fr > 0) fr--;
-        return 2 + pacingSteps.at(-1) + fr + profileMin <= rows ? fr : undefined;
+        while(minRows + fr + profileMin > rows && fr > 0) fr--;
+        return minRows + fr + profileMin <= rows ? fr : undefined;
     };
     let profile = workout ? 1 : 0;
     let fr = fit(profile);
@@ -61,7 +64,7 @@ function narrow(rows, width, kind, primary, secondary) {
     let p = pacingSteps.at(-1);
     let fields = primary.slice(0, fr * cols);
 
-    const used = () => 2 + p + fieldRowsFor(fields.length) + profile;
+    const used = () => 3 + p + fieldRowsFor(fields.length) + profile;
     const free = () => rows - used();
     const growPacing = (to) => { if(to > p && to - p <= free() && pacingFits(to, width)) p = to; };
     const growProfile = (to) => { if(workout && profile && to > profile && to - profile <= free()) profile = to; };
@@ -85,33 +88,32 @@ function narrow(rows, width, kind, primary, secondary) {
 
     const items = [];
     let r = 1;
-    items.push({key: workout ? 'interval' : 'elapsed', col: 1, row: r, span: 2, next: workout}); r += 2;
-    items.push(pacing(r, p)); r += p;
+    items.push({key: 'context', col: 1, row: r, span: 2}); r += 2;
+    items.push(power(r, p)); r += p + 1;
     if(fields.length) {
         const g = group('s', fields, width);
-        items.push(fieldsItem(1, r, g)); r += g.span;
+        items.push(fieldsItem(1, r, [g])); r += g.span;
     }
     if(profile) { items.push({key: 'profile', col: 1, row: r, span: profile}); r += profile; }
     return {rows, wide: false, items, spare: Math.max(0, rows - (r - 1))};
 }
 
-// wide: interval + pacing on the left; up next, fields, profile on the right
+// wide: context and power on the left, fields and profile on the right
 function wide(rows, width, kind, primary, secondary) {
     const workout = kind !== 'free';
     const right = (width - columnGap) * rightShare;
     const left = (width - columnGap) - right;
-    const p = pacingSteps.find(x => 2 + x <= rows && pacingFits(x, left)) ?? pacingSteps.at(-1);
+    const p = pacingSteps.find(x => 3 + x <= rows && pacingFits(x, left)) ?? pacingSteps.at(-1);
     // a row left under the pacing box goes to the interval above it: that block has no
     // border, so the room reads as space around the countdown, not as an empty box
-    const head = rows - 2 - p >= 1 ? 3 : 2;
+    const head = rows - 3 - p >= 1 ? 3 : 2;
     const items = [
-        {key: workout ? 'interval' : 'elapsed', col: 1, row: 1, span: head, next: false},
-        pacing(head + 1, p),
+        {key: 'context', col: 1, row: 1, span: head},
+        power(head + 1, p),
     ];
 
-    const top = workout ? 1 : 0;      // up next
     const bottom = workout ? 2 : 0;   // profile, at least 2 rows
-    const avail = rows - top - bottom;
+    const avail = rows - bottom;
     const options = [
         [group('m', [...primary, ...secondary], right)],
         [group('m', primary, right), group('s', secondary, right)],
@@ -128,16 +130,13 @@ function wide(rows, width, kind, primary, secondary) {
     }
 
     let r = 1;
-    if(workout) items.push({key: 'next', col: 2, row: r++, span: 1});
-    for(const g of groups) {
-        if(!g.span) continue;
-        items.push(fieldsItem(2, r, g)); r += g.span;
-    }
+    const metrics = fieldsItem(2, r, groups.filter(g => g.span));
+    if(metrics.span) { items.push(metrics); r += metrics.span; }
     if(workout) {
         const profile = rows - (r - 1) - bottom >= 1 ? 3 : 2;
         items.push({key: 'profile', col: 2, row: r, span: profile}); r += profile;
     }
-    const used = Math.max(head + p, r - 1);
+    const used = Math.max(head + p + 1, r - 1);
     return {rows, wide: true, items, spare: Math.max(0, rows - used)};
 }
 
@@ -145,7 +144,7 @@ function wide(rows, width, kind, primary, secondary) {
 // is a rail on the left (app.css) and the grid is one row of columns:
 //   workout: interval | pacing over the mode and target bar | fields | profile
 //   free:    elapsed  | pacing over the mode and target bar | fields
-// Two grid rows: everything spans both, except pacing (row 1) and the bar (row 2, one unit).
+// Each section fills the strip height. The trainer bar takes one unit inside power.
 // stripQuery is repeated in app.css: keep the two the same.
 const stripQuery = '(max-height: 559px) and (min-aspect-ratio: 12/5)';
 const stripShares = {workout: [0.9, 1.15, 1.35, 1.1], free: [0.8, 1.1, 2.2]};
@@ -158,7 +157,9 @@ function strip(height, width, kind, primary, secondary) {
     const shares = stripShares[workout ? 'workout' : 'free'].filter((_, i) => i !== 2 || all.length);
     const total = shares.reduce((a, s) => a + s, 0);
     const inner = width - columnGap * (shares.length - 1);
-    const widths = shares.map(s => inner * s / total);
+    const powerWidth = Math.max(inner * shares[1] / total, Math.min(220, inner * .38));
+    // Reserve room for three 44 px buttons and the trainer setting in short, narrow splits.
+    const widths = shares.map((s, i) => i === 1 ? powerWidth : (inner - powerWidth) * s / (total - shares[1]));
 
     // the pacing box gets what the bar leaves; its step is the biggest whose content fits
     const pacingHeight = height - unit - gap;
@@ -176,22 +177,21 @@ function strip(height, width, kind, primary, secondary) {
     const size = (height + gap) / fieldRows >= 2 * row ? 'm' : 's';
 
     const items = [
-        {key: workout ? 'interval' : 'elapsed', col: 1, row: 1, span: 2, next: workout},
-        {key: 'pacing', col: 2, row: 1, span: 1, step: stepName[step]},
-        {key: 'bar', col: 2, row: 2, span: 1},
+        {key: 'context', col: 1, row: 1, span: 1},
+        {key: 'power', col: 2, row: 1, span: 1, step: stepName[step]},
     ];
     if(fields.length) {
-        items.push({key: 'fields', col: 3, row: 1, span: 2, size, cols, rows: fieldRows, fields});
+        items.push(fieldsItem(3, 1, [{span: 1, size, cols, rows: fieldRows, fields}]));
     }
-    if(workout) items.push({key: 'profile', col: shares.length, row: 1, span: 2});
+    if(workout) items.push({key: 'profile', col: shares.length, row: 1, span: 1});
     return {
-        rows: 2, wide: false, strip: true, columns: shares, items, spare: 0,
+        rows: 1, wide: false, strip: true, columns: widths, items, spare: 0,
         compact: pacingHeight < pacingSteps.at(-1) * row - gap,
     };
 }
 
 // {width, height, kind: 'workout'|'free', primary: [field], secondary: [field], strip: bool}
-// -> {rows, unit, wide, strip, items: [{key, col, row, span, step?, size?, cols?, fields?, next?}], spare}
+// -> {rows, unit, wide, strip, items: [{key, col, row, span, step?, groups?}], spare}
 // width and height are the ride grid's content box. secondary (ride totals) joins the fields when there is room.
 // unit is the row height in px: 64, or less on screens too short for minRows (phone in landscape).
 // strip (the window matches stripQuery) puts everything in one row of columns, see strip().

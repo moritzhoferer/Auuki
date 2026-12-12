@@ -31,11 +31,11 @@ const fields = [
      },
      sensors: ['trainer', 'speed', 'cadence', 'power'], deps: ['speed']},
     {key: 'distance',     label: 'Distance',    unit: (db) => metric(db) ? 'km' : 'mi',
-     // never more than five characters: 99.99, 999.9, 9999
      format: (meters, db) => {
          if(!(meters > 0)) return '--';
          const d = meters / (metric(db) ? 1000 : 1609.34);
-         return d.toFixed(d < 99.995 ? 2 : d < 999.95 ? 1 : 0);
+         const tenths = Math.round(d * 10);
+         return tenths < 1000 ? (tenths / 10).toFixed(1) : String(Math.round(d));
      },
      sensors: ['trainer', 'speed', 'cadence', 'power']},
     {key: 'smo2',         label: 'SmO2',        unit: () => '%',    format: fixed(1),         sensors: ['smo2']},
