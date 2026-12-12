@@ -388,14 +388,19 @@ xf.sub('ui:ride:finish', () => {
     xf.dispatch('ui:sheet', 'finish');
 });
 
-// the workout's last interval ended: save the ride, if the rider chose so on the ready screen
+// At the end of the workout, offer to finish the recording or keep riding.
 let lastWorkoutStatus = db.workoutStatus;
 xf.sub('db:workoutStatus', (status) => {
     const ended = equals(status, 'done') && equals(lastWorkoutStatus, 'started');
     lastWorkoutStatus = status;
     if(!ended || !db.autoFinish || !equals(db.rideKind, 'workout') || !isRiding()) return;
-    // after the watch has closed the last lap
-    setTimeout(() => xf.dispatch('ui:ride:save'));
+    const rideId = db.sessionRideId;
+    // Wait for the watch to close the last interval before pausing the recording.
+    setTimeout(() => {
+        if(isRiding() && equals(db.sessionRideId, rideId) && equals(db.workoutStatus, 'done')) {
+            xf.dispatch('ui:ride:finish');
+        }
+    });
 });
 
 xf.sub('ui:ride:resume', () => {

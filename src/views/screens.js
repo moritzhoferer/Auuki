@@ -56,7 +56,7 @@ class RideAuto extends UIView {
             `<p class="note note--info">${icon('info')}<span>Recording starts once you pedal ${workoutRide ? 'at' : 'above'} ${watts} W for 3 seconds.</span></p>` : '';
         const finish = workoutRide ?
             `<label class="check"><input type="checkbox" name="auto-finish" ${autoFinish ? 'checked' : ''}>
-                <span>End and save the recording when the workout ends</span></label>` : '';
+                <span>End recording automatically when the workout ends</span></label>` : '';
         this.innerHTML = start + finish;
     }
 }

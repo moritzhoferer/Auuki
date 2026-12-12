@@ -108,7 +108,7 @@ let db = {
     screen: 'loading',   // loading | riders | setup | start | library | ready | ride | summary | settings | editor
     sheet: '',           // '' | sensors | finish | pin | pin-change
     rideKind: 'workout', // workout | free
-    autoFinish: true,    // save the ride when the chosen workout ends, ready screen (app.js)
+    autoFinish: true,    // pause and show the finish prompt when the workout ends (app.js)
     notice: '',
     unsavedElapsed: null,  // moving time of a stopped ride whose save failed (app.js), for the retry
     sessionRider: '',
