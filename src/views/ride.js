@@ -12,8 +12,8 @@ import { trainerLocked } from '../models/sensors.js';
 import { windowLabel } from '../models/power-window.js';
 
 //
-// The ride screen. <ride-grid> places the same parts on the row grid in one
-// column (split view) or two (wide). Free rides hide the workout parts.
+// The ride screen keeps the same section order in one, two, or four columns.
+// Free rides hide the workout-only content.
 //
 
 xf.sub('db:rideKind', (kind) => { document.body.dataset.rideKind = kind; syncTrainerLock(); });
@@ -30,11 +30,8 @@ xf.sub('db:sensors', (status) => { sensorStatus = status ?? {}; syncTrainerLock(
 // started | paused | stopped, for parts of the page that change during a ride
 xf.sub('db:watchStatus', (status) => { document.body.dataset.watch = status; showControls(); });
 
-// the ride controls (.rp-controls) over the pacing box, or over the profile in the
-// strip layout so they never cover the mode and target bar: shown on any input, hidden
-// again after a few seconds without one while riding. They stay open while stopped or
-// paused, and while one of them has keyboard focus. Hidden controls are inert, so Tab
-// never lands on a button nobody can see.
+// Controls over the pacing box stay open while stopped, paused, or keyboard-focused.
+// While riding, input reveals them briefly. Hidden controls are inert.
 const controlsHideAfter = 3000;
 let controlsTimer = 0;
 function setControls(open) {
@@ -447,7 +444,7 @@ class ModeMenu extends RideView {
         return ['mode', 'sensors', 'rideKind'];
     }
     config() {
-        this.innerHTML = `<button class="btn mode-menu--toggle" aria-haspopup="true" aria-expanded="false">${icon('mode-erg', 'mode-menu--icon')}${icon('chevron', 'mode-menu--chevron')}</button>
+        this.innerHTML = `<button class="btn btn--icon mode-menu--toggle" aria-haspopup="true" aria-expanded="false">${icon('mode-erg', 'mode-menu--icon')}</button>
             <div class="mode-menu--list" role="menu" aria-label="Trainer mode" hidden>
                 ${modeOptions.map(m => `<button class="mode-menu--item" role="menuitemradio" aria-checked="false"
                     data-action="mode-set" data-param="${m.mode}">${icon(`mode-${m.mode}`, 'mode-menu--icon')}<span class="mode-menu--text"><span class="mode-menu--name">${m.name}</span><span class="mode-menu--tip">${m.tip}</span></span>${icon('check', 'mode-menu--check')}<kbd>${m.key}</kbd></button>`).join('')}
@@ -564,8 +561,8 @@ class RideGrid extends RideView {
         this.secondary = keyList(this.getAttribute('secondary'));
         this.tiles  = new Map();   // field key -> <metric-tile>
         this.groups = [];          // .ride-fields blocks
-        this.$profile = this.querySelector('[data-tile="profile"]');
-        this.$pacing  = this.querySelector('[data-tile="pacing"]');
+        this.$fields = this.querySelector('[data-tile="fields"]');
+        this.$gauge = this.querySelector('pacing-box');
         this.last = '';
         this.observer = new ResizeObserver(() => this.update());
         this.observer.observe(this);
@@ -576,22 +573,6 @@ class RideGrid extends RideView {
     disconnectedCallback() {
         super.disconnectedCallback();
         this.observer?.disconnect();
-    }
-    // the mode and target bar sits under the grid, or in it (under the pacing box) in the
-    // strip; the ride controls cover the pacing box, or the profile in a strip workout
-    arrange(layout, kind) {
-        const $bar = this.$bar ??= this.parentElement?.querySelector('.ride-bar');
-        if($bar) {
-            if(layout.strip && !equals($bar.parentElement, this)) this.appendChild($bar);
-            if(!layout.strip && equals($bar.parentElement, this)) {
-                $bar.style.gridColumn = '';
-                $bar.style.gridRow = '';
-                this.after($bar);
-            }
-        }
-        const $controls = this.$controls ??= this.querySelector('.rp-controls');
-        const host = layout.strip && equals(kind, 'workout') ? this.$profile : this.$pacing;
-        if($controls && host && !equals($controls.parentElement, host)) host.appendChild($controls);
     }
     size() {
         const style = getComputedStyle(this);
@@ -612,11 +593,28 @@ class RideGrid extends RideView {
         if(!this.groups[i]) {
             const $group = document.createElement('div');
             $group.className = 'ride-fields';
-            $group.dataset.tile = 'fields';
-            this.insertBefore($group, this.$profile);
+            this.$fields.appendChild($group);
             this.groups[i] = $group;
         }
         return this.groups[i];
+    }
+    renderFields(groups) {
+        groups.forEach((group, i) => {
+            const $group = this.group(i);
+            $group.hidden = false;
+            $group.dataset.size = group.size;
+            $group.style.gridTemplateColumns = `repeat(${group.cols}, minmax(0, 1fr))`;
+            $group.style.gridTemplateRows = group.rows ? `repeat(${group.rows}, minmax(0, 1fr))` : '';
+            $group.style.gridRow = `span ${group.span}`;
+            const shown = [...$group.children].map(tile => tile.getAttribute('field'));
+            if(shown.join() !== group.fields.join()) {
+                $group.replaceChildren(...group.fields.map(key => this.tile(key)));
+            }
+        });
+        for(const $group of this.groups.slice(groups.length)) {
+            $group.hidden = true;
+            $group.replaceChildren();
+        }
     }
     render() {
         const { width, height } = this.size();
@@ -634,48 +632,22 @@ class RideGrid extends RideView {
         if(equals(key, this.last)) return;
         this.last = key;
 
-        this.arrange(layout, kind);
         this.toggleAttribute('data-wide', layout.wide);
         this.toggleAttribute('data-strip', Boolean(layout.strip));
         this.style.setProperty('--unit', `${layout.unit}px`);
         this.toggleAttribute('data-compact', layout.unit < 64 || Boolean(layout.compact));
         this.style.gridTemplateColumns = layout.strip ?
             layout.columns.map(c => `minmax(0, ${c}fr)`).join(' ') : '';
-        this.style.gridTemplateRows = layout.strip ? 'minmax(0, 1fr) var(--unit)' : '';
-        const place = ($el, item) => {
-            $el.hidden = false;
-            $el.style.gridColumn = item.col;
-            $el.style.gridRow = `${item.row} / span ${item.span}`;
-        };
-
-        const used = new Set();
-        let g = 0;
-        for(const item of layout.items) {
-            if(equals(item.key, 'fields')) {
-                const $group = this.group(g++);
-                place($group, item);
-                $group.dataset.size = item.size;
-                $group.style.gridTemplateColumns = `repeat(${item.cols}, minmax(0, 1fr))`;
-                $group.style.gridTemplateRows = item.rows ? `repeat(${item.rows}, minmax(0, 1fr))` : '';
-                const shown = [...$group.children].map($t => $t.getAttribute('field')).join(',');
-                if(!equals(shown, item.fields.join(','))) {
-                    $group.replaceChildren(...item.fields.map(k => this.tile(k)));
-                }
-                used.add($group);
-                continue;
-            }
-            const $el = this.querySelector(`:scope > [data-tile="${item.key}"]`);
-            if(!$el) continue;
-            place($el, item);
-            if(item.step) $el.dataset.step = item.step;
-            if(equals(item.key, 'interval')) $el.toggleAttribute('data-next', item.next);
-            used.add($el);
+        this.style.gridTemplateRows = layout.strip ? 'minmax(0, 1fr)' : '';
+        for(const section of this.children) {
+            const item = layout.items.find(item => item.key === section.dataset.tile);
+            section.hidden = !item;
+            if(!item) continue;
+            section.style.gridColumn = item.col;
+            section.style.gridRow = `${item.row} / span ${item.span}`;
+            if(item.step) this.$gauge.dataset.step = item.step;
         }
-        for(const $el of this.querySelectorAll(':scope > [data-tile]')) {
-            if(used.has($el)) continue;
-            $el.hidden = true;
-            if(equals($el.dataset.tile, 'fields')) $el.replaceChildren();
-        }
+        this.renderFields(layout.items.find(item => item.key === 'fields')?.groups ?? []);
     }
 }
 

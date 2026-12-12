@@ -286,10 +286,8 @@ body[data-screen="setup"] .app-bar { display: none; }
 
 .app-bar--home { padding: 0 8px; gap: 8px; border-color: transparent; }
 .logo { display: block; width: 28px; height: 28px; }
-.app-bar--title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
-.app-bar--sensors { display: flex; }
+.app-bar--sensors { margin-left: auto; display: flex; }
 
-body:not([data-screen="ride"]) .app-bar--title { visibility: hidden; }
 
 .sensor-status {
     display: flex; align-items: center; gap: 14px;
@@ -725,23 +723,27 @@ ride-grid[data-wide] { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); c
 ride-grid > [hidden] { display: none !important; }
 ride-grid > * { min-width: 0; min-height: 0; }
 /* rows below 64 px (a phone in landscape): the essentials only, nothing spills out of a tile */
-ride-grid[data-compact] > * { overflow: hidden; }
+ride-grid[data-compact] pacing-box { overflow: hidden; }
 ride-grid[data-compact] .rp-stats { display: none; }
 
-.ride-next, .ride-profile, .tile {
+.ride-profile, .tile {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     padding: var(--card-pad);
 }
 
-/* interval: flat, 2 rows. Label and elapsed, countdown, progress, and in narrow the next interval */
-interval-block { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0 2px; }
+/* Workout context, power and trainer controls, and the metric groups. */
+.ride-context { container-type: inline-size; display: flex; flex-direction: column; justify-content: center; }
+.ride-power { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) max(46px, var(--unit)); gap: var(--gap); }
+.ride-metrics { display: grid; grid-template-rows: subgrid; }
+.ride-fields[hidden] { display: none; }
+interval-block { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 2px; }
 .rp-interval--head { display: flex; align-items: baseline; gap: 12px; min-height: 1.2em; }
 .rp-interval--label { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rp-interval--elapsed { margin-left: auto; color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rp-interval--row { display: flex; align-items: baseline; gap: 8px; }
-.rp-interval--countdown { color: var(--text-display); font-size: 52px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.rp-interval--countdown { color: var(--text-display); font-size: 48px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 ride-grid[data-wide] .rp-interval--countdown { font-size: 64px; }
 .rp-interval--left { color: var(--muted); font-weight: 600; }
 interval-block.final .rp-interval--countdown { color: var(--near); }
@@ -751,10 +753,8 @@ interval-block.final .rp-interval--countdown { color: var(--near); }
 interval-block.final .rp-interval--progress-bar { background: var(--near); animation: final-blink 1s ease-in-out infinite; }
 @keyframes final-blink { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { interval-block.final .rp-interval--progress-bar { animation: none; } }
-.rp-interval--next { display: none; align-items: baseline; gap: 8px; font-size: .9rem; }
-interval-block[data-next] .rp-interval--next { display: flex; }
-.rp-interval--next .rp-next--what { flex: 1; font-weight: 600; }
-interval-block.final .rp-interval--next :is(.tile--label, .rp-next--what) { color: var(--near); }
+.rp-interval--next { font-size: .9rem; }
+interval-block.final .rp-interval--next > span { color: var(--near); }
 
 .ride-elapsed { display: flex; flex-direction: column; justify-content: center; padding: 0 2px; }
 .ride-elapsed--value { color: var(--text-display); font-size: 64px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -.02em; }
@@ -851,6 +851,8 @@ pacing-box.instant .rp-gauge--needle { transition-duration: .25s; }
 .ride-fields[data-size="m"] metric-tile { position: relative; grid-row: span 2; justify-content: space-between; padding: 12px 14px; }
 .ride-fields[data-size="m"] .tile--label { font-size: .8rem; padding-right: 3em; }
 .ride-fields[data-size="m"] .tile--value { color: var(--text-display); font-size: 52px; line-height: 1; }
+.ride-fields[data-size="m"] [field="distance"] .tile--value { container-type: inline-size; }
+.ride-fields[data-size="m"] [field="distance"] .tile--number { font-size: min(52px, 38cqi); }
 .ride-fields[data-size="m"] .tile--unit { position: absolute; top: 12px; right: 14px; font-size: .8rem; line-height: 1.35; }
 
 /* tiles */
@@ -864,14 +866,16 @@ lap-power-status[data-zone="in"]   { color: var(--in); }
 lap-power-status[data-zone="near"] { color: var(--near); }
 lap-power-status[data-zone="out"]  { color: var(--out); }
 
-/* next interval: one row in wide; in narrow the same view is a line in the interval block */
-next-interval { display: flex; align-items: baseline; gap: 10px; min-width: 0; font-variant-numeric: tabular-nums; }
-.ride-next { align-items: center; border-width: 2px; border-color: transparent; }
-.ride-next .rp-next--what, .ride-next .rp-next--target { font-size: 1.05rem; font-weight: 700; }
-.rp-next--what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rp-next--label:not(:empty)::after { content: ' · '; }
-.rp-next--target { color: var(--text); font-weight: 700; white-space: nowrap; }
-.ride-next.final { border-color: var(--near); }
+/* Next interval stays with the current interval. */
+next-interval {
+    display: grid; grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline; align-content: center; gap: 2px 8px;
+    min-width: 0; line-height: 1.2; font-variant-numeric: tabular-nums;
+}
+.rp-next--label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-next--label, .rp-next--duration { font-weight: 600; }
+.rp-next--target { justify-self: end; color: var(--text); font-weight: 700; white-space: nowrap; }
+.rp-next--duration:empty, .rp-next--target:empty { display: none; }
 
 /* profile: 1 to 3 rows, the drawing takes what the times leave */
 ride-profile { display: flex; flex-direction: column; gap: 3px; }
@@ -883,7 +887,7 @@ ride-profile svg { width: 100%; flex: 1; min-height: 0; display: block; }
 .rp-profile--now { stroke: var(--text); stroke-width: 2; }
 .rp-profile--times { display: flex; justify-content: space-between; color: var(--muted); font-size: .7rem; line-height: 13px; font-variant-numeric: tabular-nums; }
 
-/* controls over the pacing box (over the profile in a strip workout): stop, previous, play/pause, next */
+/* controls over the pacing box: stop, previous, play/pause, next */
 .rp-controls {
     position: absolute; inset: 0; z-index: 1;
     display: flex; align-items: center; justify-content: center;
@@ -894,14 +898,11 @@ ride-profile svg { width: 100%; flex: 1; min-height: 0; display: block; }
     transition: opacity .15s;
 }
 .rp-controls[data-open] { opacity: 1; pointer-events: auto; }
-ride-profile { position: relative; }
-ride-profile .rp-controls { border-radius: calc(var(--radius-lg) - 1px); }
-ride-profile ride-controls { gap: 8px; }
-ride-profile ride-controls .btn--icon { width: 52px; height: 52px; }
-ride-profile ride-controls .btn--play { width: 64px; }
 ride-controls { display: flex; align-items: center; justify-content: center; gap: 10px; }
 ride-controls .btn--icon { width: 60px; height: 60px; }
 ride-controls .btn--play { width: 76px; }
+ride-grid[data-strip] ride-controls { max-width: 100%; flex-wrap: wrap; gap: 4px; }
+ride-grid[data-strip] ride-controls .btn--icon { width: 44px; height: 44px; }
 ride-controls .btn--ghost { background: var(--surface-2); }
 ride-controls .btn--icon .icon { width: 22px; height: 22px; }
 
@@ -909,18 +910,16 @@ ride-controls .btn--icon .icon { width: 22px; height: 22px; }
 .ride-bar {
     flex: none;
     display: flex; align-items: center; justify-content: center; gap: 8px;
-    min-height: var(--unit);
-    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    min-width: 0;
+    padding: 0 9px;
     background: var(--surface);
-    box-shadow: inset 0 1px 0 var(--border);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
 }
 
 /* trainer mode: one button, the menu opens upwards over the ride */
 mode-menu { position: relative; flex: none; display: flex; }
-/* icon only: the same width whatever the mode; the name is in the aria-label and tooltip */
-.mode-menu--toggle { gap: 2px; padding: 0 6px 0 10px; }
 .mode-menu--toggle .mode-menu--icon { width: 20px; height: 20px; }
-.mode-menu--toggle .mode-menu--chevron { width: 16px; height: 16px; color: var(--muted); }
 .mode-menu--list {
     position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 20;
     width: min(310px, calc(100vw - 24px)); padding: 6px;
@@ -1069,25 +1068,23 @@ button.editor--td { cursor: pointer; }
     }
     body[data-screen="ride"] > .notice { grid-column: 2; grid-row: 1; }
     body[data-screen="ride"] main { grid-column: 2; grid-row: 2; }
-    body[data-screen="ride"] .app-bar--title { display: none; }
     body[data-screen="ride"] .app-bar--home { padding: 0; width: 44px; justify-content: center; }
-    body[data-screen="ride"] .app-bar--sensors { flex: 1; min-height: 0; flex-direction: column; justify-content: center; }
+    body[data-screen="ride"] .app-bar--sensors { margin-left: 0; flex: 1; min-height: 0; flex-direction: column; justify-content: center; }
     body[data-screen="ride"] .sensor-status { flex-direction: column; gap: 12px; width: 44px; height: auto; padding: 10px 0; overflow: hidden; }
     body[data-screen="ride"] .sensor-status--icon:not([data-status="on"]):not([data-status="connecting"]) { display: none; }
     body[data-screen="ride"] .sensor-status--more { padding: 0; border-left: none; }
 }
 
 ride-grid[data-strip] { column-gap: 12px; align-content: stretch; overflow: hidden; }
-ride-grid[data-strip] interval-block { justify-content: flex-start; padding: 2px 2px 0; }
+ride-grid[data-strip] interval-block { flex: 1; justify-content: flex-start; padding: 2px 2px 0; }
 ride-grid[data-strip] .rp-interval--row { margin-top: auto; }
-/* the workout name over the step name: the app bar that shows it elsewhere is a rail here */
-.rp-interval--workout { display: none; }
-ride-grid[data-strip] .rp-interval--workout {
-    display: block; margin-bottom: -4px;
-    color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .05em;
+/* Keep the workout name with the interval when the app bar becomes a rail. */
+.rp-interval--workout {
+    display: block; flex: none;
+    color: var(--muted); font-size: .8rem; line-height: 1.2; text-transform: uppercase; letter-spacing: .05em;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-ride-grid[data-strip] .rp-interval--countdown { font-size: 64px; }
+ride-grid[data-strip] .rp-interval--countdown { font-size: clamp(28px, 22cqi, 64px); }
 /* the next interval lines up with the mode and target bar beside it: one unit high,
    the same border and corners, both on the bottom edge of the grid */
 ride-grid[data-strip] .rp-interval--next {
@@ -1096,22 +1093,18 @@ ride-grid[data-strip] .rp-interval--next {
     height: var(--unit);
     margin-top: auto;
     padding: 0 12px;
-    align-items: center;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
 }
 ride-grid[data-strip] .ride-fields { grid-auto-rows: minmax(0, 1fr); }
 ride-grid[data-strip] .ride-fields[data-size="m"] metric-tile { grid-row: auto; }
-ride-grid[data-strip] > .ride-bar {
-    min-height: 0;
-    padding: 0 9px;
-    gap: 6px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    box-shadow: none;
+@container (max-width: 170px) {
+    ride-grid[data-strip] .rp-interval--next {
+        gap: 2px 4px; padding-inline: 6px;
+        font-size: clamp(.65rem, 10.5cqi, .9rem);
+    }
 }
-ride-grid[data-strip] > .ride-bar target-stepper { max-width: none; }
 
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }

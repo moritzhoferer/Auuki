@@ -4,6 +4,12 @@ A personal fork of **[Auuki](https://github.com/dvmarinoff/Auuki)** by Dimitar M
 ([@dvmarinoff](https://github.com/dvmarinoff)), the browser app for structured indoor
 cycling workouts on a smart trainer.
 
+This fork is designed first for riding with another app open alongside it. In a
+side-by-side split, the ride view must work in a narrow pane. In a stacked split,
+it must work in a shallow pane. In both, riders should be able to read their power
+and target, see the interval countdown, and reach the workout controls without
+scrolling. Full-window riding is also supported.
+
 This fork runs Auuki on a small server at home: several riders share one setup, each
 with their own Intervals.icu and Garmin Connect accounts, and rides are stored on that
 server. The interface is redesigned around picking a rider, connecting sensors and

@@ -27,6 +27,10 @@ const fresh = () => ({watchStatus: 'stopped', elapsed: 0, rides: [], records: []
 
 xf.reg('ui:watchStop', (_, db) => { db.watchStatus = 'stopped'; db.elapsed = 0; });
 xf.reg('ui:watchStart', (_, db) => { db.watchStatus = 'started'; });
+xf.reg('ui:watchPause', (_, db) => { db.watchStatus = 'paused'; });
+xf.reg('ui:watchResume', (_, db) => { db.watchStatus = 'started'; });
+xf.reg('ui:workoutStart', (_, db) => { db.workoutStatus = 'started'; });
+xf.reg('workout:done', (_, db) => { db.workoutStatus = 'done'; });
 xf.reg('ui:sheet', (sheet, db) => { db.sheet = sheet; });
 xf.reg('ui:screen', (screen, db) => { db.screen = screen; });
 xf.reg('ui:notice', (notice, db) => { db.notice = notice; });
@@ -39,6 +43,39 @@ async function open(state, id) {
 }
 
 beforeEach(() => { mockSnapshot = null; jest.clearAllMocks(); });
+
+test.each([true, false])('workout completion with automatic finish set to %s', async (autoFinish) => {
+    const state = {...fresh(), rideKind: 'workout', autoFinish};
+    await open(state, 'a');
+    xf.dispatch('ui:ride:start');
+    state.elapsed = 60;
+    state.records = [{timestamp: 1000}];
+    const rideId = state.sessionRideId;
+
+    xf.dispatch('workout:done');
+    await settle();
+
+    expect(state.screen).toBe('ride');
+    expect(state.watchStatus).toBe(autoFinish ? 'paused' : 'started');
+    expect(state.sheet === 'finish').toBe(autoFinish);
+    expect(rides.save).not.toHaveBeenCalled();
+
+    if(autoFinish) xf.dispatch('ui:ride:resume');
+    expect(state.watchStatus).toBe('started');
+    expect(state.sheet).not.toBe('finish');
+    expect(state.workoutStatus).toBe('done');
+    expect(state.sessionRideId).toBe(rideId);
+    expect(state.records).toEqual([{timestamp: 1000}]);
+
+    state.elapsed = 90;
+    xf.dispatch('ui:ride:finish');
+    rides.save.mockResolvedValueOnce({ride: {id: 'saved'}, pending: false});
+    xf.dispatch('ui:ride:save');
+    await settle();
+    expect(rides.save).toHaveBeenCalledTimes(1);
+    expect(rides.save).toHaveBeenCalledWith(expect.any(Object), 'a', 90, rideId);
+    expect(state.screen).toBe('summary');
+});
 
 test('a pending save blocks competing actions and can be retried after reload', async () => {
     const state = fresh();

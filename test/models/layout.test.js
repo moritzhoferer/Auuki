@@ -1,8 +1,8 @@
 import { rideLayout, rowsFor, minRows } from '../../src/models/layout.js';
 
 // screen size -> the ride grid's content box, as in docs/design/ride-v2/ride-v3-mockup.html:
-// header 48, bottom bar 64, grid padding 10 top and bottom, 12 (narrow) or 16 (wide) at the sides
-const box = (w, h) => ({width: w - (w < 700 ? 24 : 32), height: h - 48 - 64 - 20});
+// header 48, grid padding 10 top and bottom, 12 (narrow) or 16 (wide) at the sides
+const box = (w, h) => ({width: w - (w < 700 ? 24 : 32), height: h - 48 - 20});
 
 const few = ['heartRate', 'cadence'];
 const many = ['heartRate', 'cadence', 'smo2', 'thb', 'coreBodyTemperature', 'skinTemperature'];
@@ -10,11 +10,11 @@ const totals = ['powerAvg', 'kcal', 'distance', 'speedVirtual'];
 
 const layout = (w, h, primary, kind = 'workout') => rideLayout({...box(w, h), kind, primary, secondary: totals});
 const item = (l, key) => l.items.find(i => i.key === key);
-const fieldGroups = (l) => l.items.filter(i => i.key === 'fields').map(i => `${i.size}${i.span}`);
+const fieldGroups = (l) => (item(l, 'fields')?.groups ?? []).map(i => `${i.size}${i.span}`);
 
 // one line per screen: pacing step and rows, field groups, profile rows
 const summary = (l) => [
-    `${item(l, 'pacing').step}${item(l, 'pacing').span}`,
+    `${item(l, 'power').step}${item(l, 'power').span - 1}`,
     fieldGroups(l).join('+') || '-',
     item(l, 'profile')?.span ?? '-',
 ].join(' ');
@@ -28,10 +28,10 @@ describe('rowsFor', () => {
     });
 
     test('rows of the mockup screens', () => {
-        expect(rowsFor(box(400, 880).height)).toBe(10);
-        expect(rowsFor(box(400, 800).height)).toBe(9);
+        expect(rowsFor(box(400, 880).height)).toBe(11);
+        expect(rowsFor(box(400, 800).height)).toBe(10);
         expect(rowsFor(box(800, 700).height)).toBe(8);
-        expect(rowsFor(box(1440, 900).height)).toBe(10);
+        expect(rowsFor(box(1440, 900).height)).toBe(11);
     });
 });
 
@@ -41,10 +41,10 @@ describe('rideLayout matches the v3 mockup', () => {
         [400, 880, many, 'm4 s2 2'],
         [400, 800, few,  'm4 s1 2'],
         [400, 800, many, 'm4 s2 1'],
-        [800, 700, few,  'l5 m2+s2 3'],
+        [800, 700, few,  'l5 m6 2'],
         [800, 700, many, 'l5 s4 3'],
         [1440, 900, few,  'xl7 m4 3'],
-        [1440, 900, many, 'xl7 m4+s1 3'],
+        [1440, 900, many, 'xl7 m8 3'],
     ])('%i × %i, %j', (w, h, primary, expected) => {
         expect(summary(layout(w, h, primary))).toBe(expected);
     });
@@ -53,77 +53,71 @@ describe('rideLayout matches the v3 mockup', () => {
         const l = layout(400, 880, many);
         expect(l.wide).toBe(false);
         expect(l.items.map(i => [i.key, i.col, i.row, i.span])).toEqual([
-            ['interval', 1, 1, 2],
-            ['pacing', 1, 3, 4],
-            ['fields', 1, 7, 2],
-            ['profile', 1, 9, 2],
+            ['context', 1, 1, 2],
+            ['power', 1, 3, 5],
+            ['fields', 1, 8, 2],
+            ['profile', 1, 10, 2],
         ]);
-        expect(item(l, 'interval').next).toBe(true);
-        expect(item(l, 'fields')).toMatchObject({size: 's', cols: 3, fields: many});
+        expect(item(l, 'fields').groups[0]).toMatchObject({size: 's', cols: 3, fields: many});
         expect(l.spare).toBe(0);
     });
 
     test('narrow adds ride totals before the pacing box grows past M', () => {
         const l = layout(400, 880, few);
-        expect(item(l, 'fields')).toMatchObject({cols: 3, fields: [...few, ...totals]});
-        expect(item(l, 'pacing').step).toBe('m');
+        expect(item(l, 'fields').groups[0]).toMatchObject({cols: 3, fields: [...few, ...totals]});
+        expect(item(l, 'power').step).toBe('m');
     });
 
     test('a tall narrow screen shares the room: pacing L, all fields, the rest to the profile', () => {
         // 400 × 1100: 13 rows
         const l = layout(400, 1100, few);
-        expect(l.rows).toBe(13);
+        expect(l.rows).toBe(14);
         expect(summary(l)).toBe('l5 s2 4');
         expect(l.spare).toBe(0);
     });
 
     test('a pacing step is only used when its number fits the column width', () => {
         // room for 1999 W. 800 × 800 has the rows for XL, but its left column (412 px) is too narrow
-        expect(item(layout(800, 800, few), 'pacing').step).toBe('l');
-        expect(item(layout(1024, 800, few), 'pacing').step).toBe('l');
-        expect(item(layout(1440, 900, few), 'pacing').step).toBe('xl');
+        expect(item(layout(800, 800, few), 'power').step).toBe('l');
+        expect(item(layout(1024, 800, few), 'power').step).toBe('l');
+        expect(item(layout(1440, 900, few), 'power').step).toBe('xl');
         // a 360 px phone stops at M however tall it is, a 400 px one gets L
-        expect(item(layout(360, 1200, few), 'pacing').step).toBe('m');
-        expect(item(layout(400, 1200, few), 'pacing').step).toBe('l');
+        expect(item(layout(360, 1200, few), 'power').step).toBe('m');
+        expect(item(layout(400, 1200, few), 'power').step).toBe('l');
     });
 
     test('narrow ride totals wait until every sensor field is shown', () => {
         const l = layout(400, 640, many);
-        expect(item(l, 'fields').fields.some(f => totals.includes(f))).toBe(false);
+        expect(item(l, 'fields').groups[0].fields.some(f => totals.includes(f))).toBe(false);
     });
 
-    test('wide: up next, medium sensor fields, small totals, profile on the right', () => {
+    test('wide keeps context and power together, with metrics above the profile', () => {
         const l = layout(800, 700, few);
         expect(l.wide).toBe(true);
         expect(l.items.map(i => [i.key, i.col, i.row, i.span])).toEqual([
-            ['interval', 1, 1, 3],
-            ['pacing', 1, 4, 5],
-            ['next', 2, 1, 1],
-            ['fields', 2, 2, 2],
-            ['fields', 2, 4, 2],
-            ['profile', 2, 6, 3],
+            ['context', 1, 1, 2],
+            ['power', 1, 3, 6],
+            ['fields', 2, 1, 6],
+            ['profile', 2, 7, 2],
         ]);
-        const [prim, sec] = l.items.filter(i => i.key === 'fields');
-        expect(prim).toMatchObject({size: 'm', cols: 2, fields: few});
-        expect(sec).toMatchObject({size: 's', cols: 3, fields: totals});
-        expect(item(l, 'interval').next).toBe(false);
+        expect(item(l, 'fields').groups[0]).toMatchObject({size: 'm', cols: 2, fields: [...few, ...totals]});
     });
 
     test('wide: a row left under the pacing box goes to the interval, never inside the box', () => {
         for(const [w, h] of [[800, 700], [1024, 768], [1440, 900], [1920, 1080]]) {
             const l = layout(w, h, few);
-            const p = item(l, 'pacing');
-            expect(p.row + p.span - 1).toBe(Math.min(l.rows, item(l, 'interval').span + p.span));
-            expect([2, 3]).toContain(item(l, 'interval').span);
+            const p = item(l, 'power');
+            expect(p.row + p.span - 1).toBe(Math.min(l.rows, item(l, 'context').span + p.span));
+            expect([2, 3]).toContain(item(l, 'context').span);
         }
     });
 
-    test('1440 with few sensors leaves the right column two rows short', () => {
+    test('1440 with few sensors leaves the profile below the metrics', () => {
         const l = layout(1440, 900, few);
-        expect(item(l, 'fields')).toMatchObject({size: 'm', cols: 3, fields: [...few, ...totals]});
+        expect(item(l, 'fields').groups[0]).toMatchObject({size: 'm', cols: 3, fields: [...few, ...totals]});
         expect(l.spare).toBe(0);
         const right = l.items.filter(i => i.col === 2);
-        expect(Math.max(...right.map(i => i.row + i.span - 1))).toBe(8);
+        expect(Math.max(...right.map(i => i.row + i.span - 1))).toBe(7);
     });
 });
 
@@ -131,24 +125,24 @@ describe('rideLayout edge cases', () => {
     test('no sensor fields: the ride totals still show', () => {
         const l = layout(400, 880, []);
         expect(summary(l)).toBe('m4 s2 2');
-        expect(item(l, 'fields').fields).toEqual(totals);
+        expect(item(l, 'fields').groups[0].fields).toEqual(totals);
         expect(summary(rideLayout({...box(400, 880), primary: [], secondary: []}))).toBe('l5 - 3');
     });
 
     test('free ride: elapsed instead of interval, no up next and no profile', () => {
         const n = layout(400, 880, few, 'free');
-        expect(n.items.map(i => i.key)).toEqual(['elapsed', 'pacing', 'fields']);
-        expect(item(n, 'pacing').step).toBe('l');
+        expect(n.items.map(i => i.key)).toEqual(['context', 'power', 'fields']);
+        expect(item(n, 'power').step).toBe('l');
 
         const w = layout(1440, 900, few, 'free');
-        expect(w.items.map(i => i.key)).toEqual(['elapsed', 'pacing', 'fields']);
+        expect(w.items.map(i => i.key)).toEqual(['context', 'power', 'fields']);
         expect(item(w, 'fields').row).toBe(1);
     });
 
     test('fields are dropped by rows before the pacing box goes below S', () => {
         const l = layout(400, 640, many);
         expect(summary(l)).toBe('s3 s1 1');
-        expect(item(l, 'fields').fields).toEqual(many.slice(0, 3));
+        expect(item(l, 'fields').groups[0].fields).toEqual(many.slice(0, 3));
     });
 
     test.each([400, 560, 700, 800, 1024, 1440, 1920])('nothing runs past the last row at %i px wide', (w) => {
@@ -165,7 +159,7 @@ describe('rideLayout edge cases', () => {
     test('a short narrow workout drops the profile instead of running into the controls', () => {
         // 400 × 500: 368 px, five rows
         const l = layout(400, 500, few);
-        expect(l.rows).toBe(5);
+        expect(l.rows).toBe(6);
         expect(l.unit).toBe(64);
         expect(summary(l)).toBe('s3 - -');
     });
@@ -174,7 +168,7 @@ describe('rideLayout edge cases', () => {
         expect(layout(400, 880, few).unit).toBe(64);
         const l = layout(800, 360, few);   // a phone in landscape: 228 px
         expect(l.rows).toBe(minRows);
-        expect(l.unit).toBe(Math.floor((228 + 8) / minRows) - 8);
+        expect(l.unit).toBe(Math.floor((292 + 8) / minRows) - 8);
     });
 
     test.each([400, 560, 700, 800, 1024, 1440])('short screens fit in the grid at %i px wide', (w) => {
@@ -203,44 +197,42 @@ describe('rideLayout strip (short, wide window)', () => {
         expect(l.strip).toBe(true);
         expect(l.columns).toHaveLength(4);
         expect(keys(l)).toEqual([
-            ['interval', 1, 1, 2],
-            ['pacing', 2, 1, 1],
-            ['bar', 2, 2, 1],
-            ['fields', 3, 1, 2],
-            ['profile', 4, 1, 2],
+            ['context', 1, 1, 1],
+            ['power', 2, 1, 1],
+            ['fields', 3, 1, 1],
+            ['profile', 4, 1, 1],
         ]);
-        expect(item(l, 'interval').next).toBe(true);
-        expect(item(l, 'pacing').step).toBe('s');
+        expect(item(l, 'power').step).toBe('s');
         expect(l.compact).toBe(false);
     });
 
     test('all fields fit in their column, totals included', () => {
         const l = stripLayout(1366, 300, many);
-        expect(item(l, 'fields')).toMatchObject({cols: 3, rows: 4, size: 's', fields: [...many, ...totals]});
+        expect(item(l, 'fields').groups[0]).toMatchObject({cols: 3, rows: 4, size: 's', fields: [...many, ...totals]});
     });
 
     test('few fields: fewer rows, M when a tile gets two rows', () => {
         const l = stripLayout(1512, 360, few);
         // 2 sensor fields + 4 totals: 3 × 2, each tile 170 px high, so M
-        expect(item(l, 'fields')).toMatchObject({cols: 3, rows: 2, size: 'm'});
+        expect(item(l, 'fields').groups[0]).toMatchObject({cols: 3, rows: 2, size: 'm'});
         // free ride without totals yet: two fields, each two rows high
         const two = rideLayout({...stripBox(1512, 360), kind: 'free', primary: few, strip: true});
-        expect(item(two, 'fields')).toMatchObject({cols: 2, rows: 1, size: 'm'});
+        expect(item(two, 'fields').groups[0]).toMatchObject({cols: 2, rows: 1, size: 'm'});
     });
 
     test('a taller strip gets a bigger pacing box', () => {
-        expect(item(stripLayout(1920, 430, many), 'pacing').step).toBe('m');
+        expect(item(stripLayout(1920, 430, many), 'power').step).toBe('m');
     });
 
     test('fields spread evenly over the columns that fit', () => {
         // 5 sensor fields + 4 totals = 9: four columns fit, 3 × 3 spreads them evenly
-        expect(item(stripLayout(1920, 430, many.slice(0, 5)), 'fields')).toMatchObject({cols: 3, rows: 3});
+        expect(item(stripLayout(1920, 430, many.slice(0, 5)), 'fields').groups[0]).toMatchObject({cols: 3, rows: 3});
     });
 
     test('free ride: elapsed | pacing over the bar | fields, no profile', () => {
         const l = stripLayout(1512, 360, many, 'free');
         expect(l.columns).toHaveLength(3);
-        expect(keys(l).map(k => k[0])).toEqual(['elapsed', 'pacing', 'bar', 'fields']);
+        expect(keys(l).map(k => k[0])).toEqual(['context', 'power', 'fields']);
     });
 
     test('too short for the smallest pacing box: compact', () => {
@@ -250,6 +242,6 @@ describe('rideLayout strip (short, wide window)', () => {
 
 test('strip without fields: the other columns share the room', () => {
     const l = rideLayout({width: 1278, height: 280, kind: 'workout', primary: [], secondary: [], strip: true});
-    expect(l.columns).toEqual([0.9, 1.15, 1.1]);
-    expect(l.items.map(i => [i.key, i.col])).toEqual([['interval', 1], ['pacing', 2], ['bar', 2], ['profile', 3]]);
+    expect(l.columns).toHaveLength(3);
+    expect(l.items.map(i => [i.key, i.col])).toEqual([['context', 1], ['power', 2], ['profile', 3]]);
 });

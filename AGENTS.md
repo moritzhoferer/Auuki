@@ -4,6 +4,9 @@ Personal fork of [Auuki](https://github.com/dvmarinoff/Auuki): a browser PWA for
 structured indoor cycling workouts (Web Bluetooth/ANT+, vanilla JS Web Components, no
 framework, Parcel, Jest). `home` adds a self-hosted Python server in `server/`.
 
+Design first for riding with another app open in a side-by-side or stacked split.
+Full-window riding is also supported.
+
 ## Commands
 
 ```bash
@@ -40,8 +43,21 @@ Gotchas:
 - In `UIView`, `config()` runs before `props()`.
 
 UI conventions: real `<button>`s with `data-action`/`data-param` and an `aria-label`
-or `data-tip`; buttons are 44 px high; check layouts at 400, 800 and 1440 px without
-horizontal scroll. Screenshots use a demo rider, never real rider data.
+or `data-tip`. Buttons are 44 px high. Check layouts at 400, 800 and 1440 px wide
+for horizontal scroll. Screenshots use a demo rider, never real rider data.
+
+Check the ride view at these Auuki pane viewport sizes (width × height in CSS pixels).
+
+| Layout | Viewports |
+| --- | --- |
+| Side by side | 400 × 800 and 800 × 800 |
+| Stacked | 1440 × 260, 1440 × 360 and 1440 × 430 |
+| Full window | 1440 × 900 |
+
+At each size, check that current power, target and interval countdown are readable
+without scrolling. Reveal the playback controls and check that they fit inside the
+power control card (the pacing box) and that the trainer adjustment buttons remain
+reachable while the overlay is open.
 
 ## Branches
 
