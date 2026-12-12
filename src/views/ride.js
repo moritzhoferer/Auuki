@@ -432,13 +432,14 @@ customElements.define('target-stepper', TargetStepper);
 
 //
 // <mode-menu>
-// the trainer mode as one button; it opens a menu with the three modes. Replaces the
-// ERG / RES / SLOPE buttons so the target stepper gets the room. E, R and S still work.
+// the trainer mode as one icon button, the same width in every mode; it opens a menu
+// with the three modes. Replaces the ERG / RES / SLOPE buttons so the target stepper
+// gets the room. E, R and S still work.
 //
 const modeOptions = [
-    {mode: 'erg',        short: 'ERG',   name: 'ERG',        tip: 'The trainer holds the target power', key: 'E'},
-    {mode: 'resistance', short: 'RES',   name: 'Resistance', tip: 'A fixed resistance, you set the power', key: 'R'},
-    {mode: 'sim',        short: 'SLOPE', name: 'Slope',      tip: 'Ride a slope and pace yourself', key: 'S'},
+    {mode: 'erg',        name: 'ERG',        tip: 'The trainer holds the target power', key: 'E'},
+    {mode: 'resistance', name: 'Resistance', tip: 'A fixed resistance, you set the power', key: 'R'},
+    {mode: 'sim',        name: 'Slope',      tip: 'Ride a slope and pace yourself', key: 'S'},
 ];
 
 class ModeMenu extends RideView {
@@ -446,13 +447,13 @@ class ModeMenu extends RideView {
         return ['mode', 'sensors', 'rideKind'];
     }
     config() {
-        this.innerHTML = `<button class="btn mode-menu--toggle" aria-haspopup="true" aria-expanded="false"><span class="mode-menu--current"></span>${icon('chevron')}</button>
+        this.innerHTML = `<button class="btn mode-menu--toggle" aria-haspopup="true" aria-expanded="false">${icon('mode-erg', 'mode-menu--icon')}${icon('chevron', 'mode-menu--chevron')}</button>
             <div class="mode-menu--list" role="menu" aria-label="Trainer mode" hidden>
                 ${modeOptions.map(m => `<button class="mode-menu--item" role="menuitemradio" aria-checked="false"
-                    data-action="mode-set" data-param="${m.mode}">${icon('check', 'mode-menu--check')}<span class="mode-menu--text"><span class="mode-menu--name">${m.name}</span><span class="mode-menu--tip">${m.tip}</span></span><kbd>${m.key}</kbd></button>`).join('')}
+                    data-action="mode-set" data-param="${m.mode}">${icon(`mode-${m.mode}`, 'mode-menu--icon')}<span class="mode-menu--text"><span class="mode-menu--name">${m.name}</span><span class="mode-menu--tip">${m.tip}</span></span>${icon('check', 'mode-menu--check')}<kbd>${m.key}</kbd></button>`).join('')}
             </div>`;
         this.$toggle  = this.querySelector('.mode-menu--toggle');
-        this.$current = this.querySelector('.mode-menu--current');
+        this.$icon    = this.querySelector('.mode-menu--toggle .mode-menu--icon use');
         this.$list    = this.querySelector('.mode-menu--list');
         this.$items   = [...this.querySelectorAll('.mode-menu--item')];
 
@@ -489,7 +490,7 @@ class ModeMenu extends RideView {
     render() {
         const current = modeOptions.find(m => equals(m.mode, this.data.mode)) ?? modeOptions[0];
         const locked = trainerLocked(this.data.sensors, this.data.rideKind);
-        this.$current.textContent = current.short;
+        this.$icon.setAttribute('href', `#icon-mode-${current.mode}`);
         this.$toggle.disabled = locked;
         this.$toggle.setAttribute('aria-label', locked ?
             'Connect a smart trainer to choose a mode' :
