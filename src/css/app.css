@@ -1076,6 +1076,13 @@ button.editor--td { cursor: pointer; }
 ride-grid[data-strip] { column-gap: 12px; align-content: stretch; overflow: hidden; }
 ride-grid[data-strip] interval-block { justify-content: flex-start; padding: 2px 2px 0; }
 ride-grid[data-strip] .rp-interval--row { margin-top: auto; }
+/* the workout name over the step name: the app bar that shows it elsewhere is a rail here */
+.rp-interval--workout { display: none; }
+ride-grid[data-strip] .rp-interval--workout {
+    display: block; margin-bottom: -4px;
+    color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .05em;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 ride-grid[data-strip] .rp-interval--countdown { font-size: 64px; }
 /* the next interval lines up with the mode and target bar beside it: one unit high,
    the same border and corners, both on the bottom edge of the grid */
