@@ -917,8 +917,10 @@ ride-controls .btn--icon .icon { width: 22px; height: 22px; }
 
 /* trainer mode: one button, the menu opens upwards over the ride */
 mode-menu { position: relative; flex: none; display: flex; }
-.mode-menu--toggle { gap: 4px; padding: 0 8px 0 12px; font-size: .85rem; font-weight: 700; letter-spacing: .05em; }
-.mode-menu--toggle .icon { width: 1.1em; height: 1.1em; color: var(--muted); }
+/* icon only: the same width whatever the mode; the name is in the aria-label and tooltip */
+.mode-menu--toggle { gap: 2px; padding: 0 6px 0 10px; }
+.mode-menu--toggle .mode-menu--icon { width: 20px; height: 20px; }
+.mode-menu--toggle .mode-menu--chevron { width: 16px; height: 16px; color: var(--muted); }
 .mode-menu--list {
     position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 20;
     width: min(310px, calc(100vw - 24px)); padding: 6px;
@@ -936,6 +938,8 @@ mode-menu { position: relative; flex: none; display: flex; }
     font: inherit; text-align: left; cursor: pointer;
 }
 .mode-menu--item:hover, .mode-menu--item[aria-checked="true"] { background: var(--surface-3); }
+.mode-menu--item .mode-menu--icon { width: 22px; height: 22px; color: var(--muted); }
+.mode-menu--item:hover .mode-menu--icon, .mode-menu--item[aria-checked="true"] .mode-menu--icon { color: var(--text); }
 .mode-menu--check { visibility: hidden; }
 .mode-menu--item[aria-checked="true"] .mode-menu--check { visibility: visible; }
 .mode-menu--text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }

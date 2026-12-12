@@ -231,7 +231,9 @@ describe('<mode-menu>', () => {
 
     test('shows the current mode and opens a menu with all three', async () => {
         setDb({mode: 'sim', rideKind: 'workout'}); await frame();
-        expect($('.mode-menu--current').textContent).toBe('SLOPE');
+        expect($('.mode-menu--toggle .mode-menu--icon use').getAttribute('href')).toBe('#icon-mode-sim');
+        expect($('.mode-menu--toggle').textContent.trim()).toBe('');
+        expect($('.mode-menu--toggle').getAttribute('aria-label')).toBe('Trainer mode: Slope. Change mode');
         expect($('.mode-menu--list').hidden).toBe(true);
 
         $('.mode-menu--toggle').click();
@@ -239,6 +241,14 @@ describe('<mode-menu>', () => {
         expect($('.mode-menu--toggle').getAttribute('aria-expanded')).toBe('true');
         const checked = [...document.querySelectorAll('.mode-menu--item')].map(i => i.getAttribute('aria-checked'));
         expect(checked).toEqual(['false', 'false', 'true']);
+    });
+
+    test('shows the icon of the current mode on the button and each mode in the menu', async () => {
+        const href = ($el) => $el.querySelector('.mode-menu--icon use').getAttribute('href');
+        setDb({mode: 'resistance', rideKind: 'workout'}); await frame();
+        expect(href($('.mode-menu--toggle'))).toBe('#icon-mode-resistance');
+        const items = [...document.querySelectorAll('.mode-menu--item')].map(href);
+        expect(items).toEqual(['#icon-mode-erg', '#icon-mode-resistance', '#icon-mode-sim']);
     });
 
     test('picking a mode sets it and closes the menu', async () => {
