@@ -6,7 +6,7 @@ import {
 import {
     workoutDuration, workoutPosition, profileBlocks, smooth, stepLabel, intervalTarget,
 } from '../models/profile.js';
-import { availableFields, isAvailable, fieldByKey } from '../models/fields.js';
+import { availableFields } from '../models/fields.js';
 import {
     secondaryStatus, secondaryPosition, worseTarget, statusText, secondaryCue,
     rangeLabel, cadenceRange,
@@ -125,7 +125,7 @@ customElements.define('interval-block', IntervalBlock);
 class PacingBox extends RideView {
     props() {
         return ['powerDisplay', 'powerWindow', 'powerLap', 'powerTargetRange', 'powerTolerance', 'ftp', 'watchStatus',
-                'cadence', 'cadenceLap', 'cadenceTargetRange', 'sensors', 'handover'];
+                'cadence', 'cadenceLap', 'cadenceTargetRange', 'targetMeasurements', 'handover'];
     }
     config() {
         this.$status  = this.querySelector('.rp-pacing--status');
@@ -200,15 +200,17 @@ class PacingBox extends RideView {
         return status;
     }
     // the cadence row: value, ↑ / ↓ cue, gauge with needle and interval average, range.
-    // Without a cadence sensor it shows the range and '--', no needle, and does not tint the box.
+    // Without a live reading the range stays visible and contributes no status.
     renderSecond() {
         const none = {zone: 'none', side: 'none'};
         if(!this.$second) return none;
-        const { cadence = 0, cadenceLap = 0, cadenceTargetRange: range, sensors } = this.data;
+        const { cadence, cadenceLap = 0, cadenceTargetRange: range, targetMeasurements } = this.data;
 
         this.$secondRange.textContent = rangeLabel(range);
+        const rpm = targetMeasurements?.cadence && Number.isFinite(cadence) ? Math.round(cadence) : undefined;
+        const status = secondaryStatus(rpm, range, 'cadence');
 
-        if(!isAvailable(fieldByKey('cadence'), sensors)) {
+        if(status.zone === 'none') {
             this.$second.dataset.zone       = 'none';
             this.$secondNumber.textContent  = '--';
             this.$secondCue.textContent     = '';
@@ -217,9 +219,8 @@ class PacingBox extends RideView {
             return none;
         }
 
-        const status = secondaryStatus(Math.round(cadence), range, 'cadence');
         this.$second.dataset.zone        = status.zone;
-        this.$secondNumber.textContent   = Math.round(cadence);
+        this.$secondNumber.textContent   = rpm;
         this.$secondCue.textContent      = secondaryCue[status.side] ?? '';
         this.$secondNeedle.style.display = '';
         this.$secondNeedle.style.left    = `${secondaryPosition(cadence, range, 'cadence')}%`;

@@ -36,6 +36,12 @@ describe('secondary status', () => {
         expect(secondaryStatus(rpm, range)).toEqual({zone, side});
     });
 
+    test('missing cadence and missing heart rate produce no status', () => {
+        expect(secondaryStatus(undefined, range)).toEqual({zone: 'none', side: 'none'});
+        expect(secondaryStatus(0, range, 'heartRate')).toEqual({zone: 'none', side: 'none'});
+        expect(secondaryStatus(0, range, 'cadence')).toEqual({zone: 'out', side: 'low'});
+    });
+
     test('the gauge has the range edges at 30 % and 70 %', () => {
         expect(secondaryPosition(100, range)).toBe(30);
         expect(secondaryPosition(110, range)).toBe(70);

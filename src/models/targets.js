@@ -34,8 +34,13 @@ function cadenceRange(step = {}) {
     return {...noRange};
 }
 
+function isSecondaryMeasurement(value, kind) {
+    return Number.isFinite(value) && (kind === 'heartRate' ? value > 0 : value >= 0);
+}
+
 // Number, {low, high}, String -> {zone, side}
 function secondaryStatus(value, range = noRange, kind = 'cadence') {
+    if(!isSecondaryMeasurement(value, kind)) return {zone: 'none', side: 'none'};
     return rangeStatus(value, range, kinds[kind]?.tolerance ?? 0);
 }
 
@@ -173,6 +178,7 @@ export {
     cadenceTolerance,
     kinds,
     cadenceRange,
+    isSecondaryMeasurement,
     secondaryStatus,
     secondaryPosition,
     worseTarget,
