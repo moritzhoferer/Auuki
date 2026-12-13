@@ -1,6 +1,6 @@
 import {
     cadenceRange, secondaryStatus, secondaryPosition,
-    worseTarget, rangeLabel, targetTexts, primaryMeasure,
+    worseTarget, statusText, rangeLabel, targetTexts, primaryMeasure,
 } from '../../src/models/targets.js';
 
 describe('cadence range of a step', () => {
@@ -49,12 +49,33 @@ describe('the worse target colours the box', () => {
     test.each([
         ['in',   'out',  'secondary'],
         ['near', 'out',  'secondary'],
-        ['out',  'near', 'power'],
-        ['near', 'near', 'power'],   // tie: power
-        ['in',   'none', 'power'],   // no cadence sensor
+        ['out',  'near', 'primary'],
+        ['near', 'near', 'primary'],   // tie: the primary
+        ['out',  'out',  'primary'],   // tie: the primary
+        ['in',   'none', 'primary'],   // no secondary sensor
         ['none', 'in',   'secondary'],
-    ])('power %s, cadence %s -> %s', (power, secondary, worse) => {
-        expect(worseTarget(s(power), s(secondary))).toBe(worse);
+    ])('primary %s, secondary %s -> %s', (primary, secondary, worse) => {
+        expect(worseTarget(s(primary), s(secondary))).toBe(worse);
+    });
+});
+
+describe('status line', () => {
+    test.each([
+        ['power',     'near', 'low',  '▼ PUSH · power a bit low'],
+        ['power',     'out',  'high', '▲ EASE OFF · power too high'],
+        ['heartRate', 'near', 'high', '▲ BACK OFF · heart rate a bit high'],
+        ['heartRate', 'out',  'low',  '▼ BUILD · heart rate too low'],
+        ['cadence',   'near', 'low',  '▼ SPIN UP · cadence a bit low'],
+        ['cadence',   'out',  'high', '▲ SPIN DOWN · cadence too high'],
+    ])('%s %s %s', (measure, zone, side, text) => {
+        expect(statusText({zone, side}, measure)).toBe(text);
+    });
+
+    test('in range is the same for every measure, none is empty', () => {
+        for(const measure of ['power', 'heartRate', 'cadence']) {
+            expect(statusText({zone: 'in', side: 'none'}, measure)).toBe('● IN RANGE · hold it');
+            expect(statusText({zone: 'none', side: 'none'}, measure)).toBe('');
+        }
     });
 });
 

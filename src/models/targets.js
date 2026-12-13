@@ -47,21 +47,43 @@ function secondaryPosition(value, range = noRange, kind = 'cadence') {
 // zones from best to worst; 'none' never beats a real status
 const zoneRank = {none: 0, in: 1, near: 2, out: 3};
 
-// {zone, side}, {zone, side} -> 'power' | 'secondary'
-// the target that colours the pacing box: the worse of the two, power on a tie
-function worseTarget(power = {zone: 'none'}, secondary = {zone: 'none'}) {
-    return (zoneRank[secondary.zone] ?? 0) > (zoneRank[power.zone] ?? 0) ? 'secondary' : 'power';
+// {zone, side}, {zone, side} -> 'primary' | 'secondary'
+// the target the pacing box follows: the worse status first, the primary on a tie
+function worseTarget(primary = {zone: 'none'}, secondary = {zone: 'none'}) {
+    return (zoneRank[secondary.zone] ?? 0) > (zoneRank[primary.zone] ?? 0) ? 'secondary' : 'primary';
 }
 
-// the status line when the secondary target is the one that is off
-const secondaryStatusText = {
+// the status line: what to do first, then which measure and how far.
+// "In range" only shows when every target is in range, so it is the same for all.
+// Heart rate answers effort with a delay: build and back off, not push.
+const statusTexts = {
+    in: '● IN RANGE · hold it',
+    power: {
+        'near-low':  '▼ PUSH · power a bit low',
+        'out-low':   '▼ PUSH · power too low',
+        'near-high': '▲ EASE OFF · power a bit high',
+        'out-high':  '▲ EASE OFF · power too high',
+    },
+    heartRate: {
+        'near-low':  '▼ BUILD · heart rate a bit low',
+        'out-low':   '▼ BUILD · heart rate too low',
+        'near-high': '▲ BACK OFF · heart rate a bit high',
+        'out-high':  '▲ BACK OFF · heart rate too high',
+    },
     cadence: {
-        'near-low':  '▼ SPIN UP · cadence slightly low',
+        'near-low':  '▼ SPIN UP · cadence a bit low',
         'out-low':   '▼ SPIN UP · cadence too low',
-        'near-high': '▲ SPIN DOWN · cadence slightly high',
+        'near-high': '▲ SPIN DOWN · cadence a bit high',
         'out-high':  '▲ SPIN DOWN · cadence too high',
     },
 };
+
+// {zone, side}, String -> String
+function statusText(status = {zone: 'none'}, measure = 'power') {
+    if(status.zone === 'none') return '';
+    if(status.zone === 'in') return statusTexts.in;
+    return statusTexts[measure]?.[`${status.zone}-${status.side}`] ?? '';
+}
 
 // the cue between the value and the gauge
 const secondaryCue = {low: '↑', high: '↓'};
@@ -154,7 +176,8 @@ export {
     secondaryStatus,
     secondaryPosition,
     worseTarget,
-    secondaryStatusText,
+    statusTexts,
+    statusText,
     secondaryCue,
     rangeLabel,
     measures,

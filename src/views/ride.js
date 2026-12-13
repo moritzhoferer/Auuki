@@ -8,7 +8,7 @@ import {
 } from '../models/profile.js';
 import { availableFields, isAvailable, fieldByKey } from '../models/fields.js';
 import {
-    secondaryStatus, secondaryPosition, worseTarget, secondaryStatusText, secondaryCue,
+    secondaryStatus, secondaryPosition, worseTarget, statusText, secondaryCue,
     rangeLabel, cadenceRange,
 } from '../models/targets.js';
 import { rideLayout, stripQuery } from '../models/layout.js';
@@ -113,18 +113,6 @@ class IntervalBlock extends RideView {
 customElements.define('interval-block', IntervalBlock);
 
 
-const statusText = {
-    'in':        '● IN RANGE · hold it',
-    'near-low':  '▼ SLIGHTLY LOW · push',
-    'near-high': '▲ SLIGHTLY HIGH · ease off',
-    'out-low':   '▼ TOO LOW · push',
-    'out-high':  '▲ TOO HIGH · ease off',
-};
-
-function statusKey(status) {
-    if(equals(status.zone, 'in')) return 'in';
-    return `${status.zone}-${status.side}`;
-}
 
 //
 // <pacing-box>
@@ -179,16 +167,16 @@ class PacingBox extends RideView {
         this.toggleAttribute('data-free', running && !hasRange(powerTargetRange));
         this.dataset.powerZone = powerStatus.zone;
 
-        const worse  = worseTarget(powerStatus, secondStatus);
-        const status = equals(worse, 'secondary') ? secondStatus : powerStatus;
-        const key    = statusKey(status);
+        // power leads every step for now, cadence is the secondary target
+        const worse   = worseTarget(powerStatus, secondStatus);
+        const status  = equals(worse, 'secondary') ? secondStatus : powerStatus;
+        const measure = equals(worse, 'secondary') ? 'cadence' : 'power';
 
         this.dataset.zone = status.zone;
         // free steps in ERG: the lead-in cue takes the status line
         const cue = running ? handoverText(this.data.handover?.phase, this.data.handover?.seconds) : '';
         this.toggleAttribute('data-handover', cue !== '');
-        this.$status.textContent = cue || (equals(status.zone, 'none') ? '' :
-            (equals(worse, 'secondary') ? secondaryStatusText.cadence[key] : undefined) ?? statusText[key]);
+        this.$status.textContent = cue || statusText(status, measure);
     }
     renderPower() {
         const { powerDisplay = 0, powerLap = 0, powerTargetRange, powerTolerance = 7, ftp = 0 } = this.data;
@@ -750,5 +738,4 @@ customElements.define('elapsed-time', ElapsedTime);
 
 export {
     statusText,
-    statusKey,
 };

@@ -778,7 +778,7 @@ pacing-box[data-zone="out"]  { --c: var(--out); }
 pacing-box[data-step="s"]  { --num: 72px;  --tv: 18px; --zh: 14px; --st: .75rem; --sv: 1.1rem; --pg: 4px; }
 pacing-box[data-step="l"]  { --num: 148px; --tv: 24px; --zh: 26px; --st: .95rem; --sv: 1.5rem; --pg: 12px; }
 pacing-box[data-step="xl"] { --num: 240px; --tv: 28px; --zh: 34px; --st: 1.1rem; --sv: 1.9rem; --pg: 16px; --py: 16px; --px: 20px; }
-.rp-pacing--status { min-height: 1.4em; padding-right: 4.5em; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: var(--st); }
+.rp-pacing--status { min-height: 1.4em; padding-right: 4.5em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: var(--st); }
 .rp-pacing--value { display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
 /* the free room goes above the number and below the stats, never between them */
 .rp-pacing--value { margin-top: auto; }
@@ -1152,6 +1152,6 @@ ride-grid[data-strip] .ride-fields[data-size="m"] metric-tile { grid-row: auto; 
     * { transition: none !important; animation: none !important; }
 }
 /* free steps in ERG: the lead-in cue, one line at every size */
-pacing-box[data-handover] .rp-pacing--status { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+pacing-box[data-handover] .rp-pacing--status { color: var(--text); }
 /* a free step has no range: the legend keeps only the interval average */
 pacing-box[data-free] .rp-stat--range { display: none; }

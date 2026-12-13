@@ -42,8 +42,8 @@ describe('<pacing-box>', () => {
 
     test.each([
         [270, 'in',   '● IN RANGE · hold it',      50],
-        [255, 'near', '▼ SLIGHTLY LOW · push',     undefined],
-        [350, 'out',  '▲ TOO HIGH · ease off',     100],
+        [255, 'near', '▼ PUSH · power a bit low', undefined],
+        [350, 'out',  '▲ EASE OFF · power too high', 100],
     ])('%i W is %s', async (power, zone, text, needle) => {
         setDb({ftp: 295, powerTolerance: 7, powerTargetRange: {low: 265, high: 275},
                watchStatus: 'started', powerLap: 0, powerDisplay: power});
@@ -168,7 +168,7 @@ describe('<pacing-box> with a cadence target', () => {
                cadenceTargetRange: {low: 100, high: 110}, cadence: 80});
         await frame();
         expect(box.dataset.zone).toBe('out');
-        expect($('.rp-pacing--status').textContent).toBe('▲ TOO HIGH · ease off');
+        expect($('.rp-pacing--status').textContent).toBe('▲ EASE OFF · power too high');
     });
 
     test('no cadence sensor: the range, -- and no needle; the box follows power', async () => {
