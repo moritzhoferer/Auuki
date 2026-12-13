@@ -2,7 +2,7 @@ import { xf, equals, exists } from '../functions.js';
 import { isToday } from '../utils.js';
 import { UIView, icon, html, duration } from './ui.js';
 import { models } from '../models/models.js';
-import { workoutDuration, profileBlocks, intervalTarget, intervalRows } from '../models/profile.js';
+import { workoutDuration, profileBlocks, intervalTarget, intervalRows, intervalColumns } from '../models/profile.js';
 import { completion, todaysPlan } from '../models/plan.js';
 
 //
@@ -190,9 +190,8 @@ customElements.define('library-list', LibraryList);
 class WorkoutPreview extends UIView {
     props() { return ['workout', 'ftp', 'rideKind', 'mode']; }
     config() {
-        // hover shows an interval while the pointer is on it, a click or tap keeps it
+        // the highlight follows the mouse: an interval is shown only while the pointer is on it
         this.hovered  = null;
-        this.selected = null;
         const indexOf = (e) => {
             const $el = e.target.closest?.('[data-interval]');
             return $el && this.contains($el) ? Number($el.dataset.interval) : null;
@@ -200,20 +199,14 @@ class WorkoutPreview extends UIView {
         this.addEventListener('pointerover', (e) => {
             if(e.pointerType !== 'mouse') return;
             const index = indexOf(e);
-            if(index !== null) this.show(index, 'hovered');
+            if(index !== null) this.show(index);
         }, this.signal);
         this.addEventListener('pointerout', (e) => {
             if(e.pointerType !== 'mouse') return;
             // the gaps between bars and rows keep the last interval, only leaving the profile or table clears it
             const area = '.profile, .interval-table tbody';
             const $from = e.target.closest?.(area);
-            if($from && !$from.contains(e.relatedTarget)) this.show(null, 'hovered');
-        }, this.signal);
-        this.addEventListener('click', (e) => {
-            const index = indexOf(e);
-            if(index === null) return;
-            this.show(this.selected === index ? null : index, 'selected');
-            if(e.target.closest('rect') && this.selected !== null) this.reveal(this.selected);
+            if($from && !$from.contains(e.relatedTarget)) this.show(null);
         }, this.signal);
     }
     render() {
@@ -225,28 +218,25 @@ class WorkoutPreview extends UIView {
         }
         const intervals = workout?.intervals ?? [];
         this.rows = intervalRows(workout, ftp);
+        // one column per measure the workout targets, primary measures first; fixed for the whole workout
+        this.columns = intervalColumns(workout, ftp);
         this.hovered = null;
-        if(this.selected >= this.rows.length) this.selected = null;
         this.innerHTML = `<h2 class="preview--name">${html(workout?.meta?.name ?? 'Workout')}</h2>
             <p class="muted">${html(workoutMeta(workout))}${intervals.length ? ` · ${intervals.length} intervals` : ''}</p>
             ${profileSvg(workout, ftp, 'profile--large profile--interactive')}
-            <p class="preview--first" aria-live="polite"></p>
-            ${this.rows.length ? `<details class="preview--intervals"><summary>Intervals</summary>${intervalTable(this.rows)}</details>` : ''}
+            <p class="preview--first" aria-live="polite" ${readoutAttrs(this.columns)}></p>
+            ${this.rows.length ? `<details class="preview--intervals"><summary>Intervals</summary>${intervalTable(this.rows, this.columns)}</details>` : ''}
             ${workout?.meta?.description ? `<details class="preview--description"><summary>Description</summary><p>${html(workout.meta.description)}</p></details>` : ''}`;
         this.$readout = this.querySelector('.preview--first');
-        this.show(this.selected, 'selected');
+        this.show(null);
     }
-    show(index, which) {
-        this[which] = index;
-        const active = this.hovered ?? this.selected;
-        this.querySelector('.profile')?.classList.toggle('has-active', active !== null);
+    show(index) {
+        this.hovered = index;
+        this.querySelector('.profile')?.classList.toggle('has-active', index !== null);
         this.querySelectorAll('[data-interval]').forEach($el => {
-            $el.classList.toggle('active', Number($el.dataset.interval) === active);
+            $el.classList.toggle('active', Number($el.dataset.interval) === index);
         });
-        this.querySelectorAll('tr[data-interval]').forEach($tr => {
-            $tr.setAttribute('aria-selected', String(Number($tr.dataset.interval) === this.selected));
-        });
-        if(this.$readout) this.$readout.innerHTML = this.readout(active);
+        if(this.$readout) this.$readout.innerHTML = this.readout(index);
     }
     // the line under the profile: the shown interval, or how the workout starts
     readout(index) {
@@ -255,16 +245,12 @@ class WorkoutPreview extends UIView {
         const row = rows[index] ?? rows[0];
         if(!row) return '';
         // fixed columns, so the line keeps still while the pointer moves over the profile
+        // an interval without any target: 'own pace' in the first column
+        const free = (this.columns ?? []).every(c => !row.values[c.key]);
         return `<span class="readout--time">${clock(row.duration)}</span>` +
-            `<span class="readout--target">${html(row.target || 'own pace')}</span>` +
-            `<span class="readout--percent">${html(row.percent)}</span>` +
+            (this.columns ?? []).map((c, i) => `<span class="readout--value">${
+                html(row.values[c.key] || (free && i === 0 ? 'own pace' : ''))}</span>`).join('') +
             `<span class="readout--label">${html(row.label)}</span>`;
-    }
-    reveal(index) {
-        const $details = this.querySelector('.preview--intervals');
-        if(!$details) return;
-        $details.open = true;
-        this.querySelector(`tr[data-interval="${index}"]`)?.scrollIntoView({block: 'nearest', behavior: 'smooth'});
     }
 }
 
@@ -277,15 +263,24 @@ function clock(seconds = 0) {
     return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
 
-function intervalTable(rows) {
-    const body = rows.map(row => `<tr data-interval="${row.index}" aria-selected="false">
+// readout widths per column, in ch
+const readoutWidth = {power: 12, heartRate: 11, cadence: 11, slope: 7};
+
+// the readout line's grid: the same columns as the table
+function readoutAttrs(columns = []) {
+    const track = ['6ch', ...columns.map(c => `${readoutWidth[c.key] ?? 10}ch`), 'minmax(0, 1fr)'].join(' ');
+    return `style="--readout-cols: ${track}"`;
+}
+
+// columns are the workout's measures, named after them, primary first (models/targets.js)
+function intervalTable(rows, columns = []) {
+    const body = rows.map(row => `<tr data-interval="${row.index}">
             <td class="num">${clock(row.duration)}</td>
-            <td class="num">${html(row.target || '–')}</td>
-            <td class="num muted">${html(row.percent || '')}</td>
+            ${columns.map(c => `<td class="num">${html(row.values[c.key] || '–')}</td>`).join('')}
             <td class="preview--label">${html(row.label)}</td>
         </tr>`).join('');
     return `<div class="table-scroll"><table class="interval-table">
-        <thead><tr><th class="num">Length</th><th class="num">Target</th><th class="num">FTP</th><th></th></tr></thead>
+        <thead><tr><th class="num">Length</th>${columns.map(c => `<th class="num">${html(c.title)}</th>`).join('')}<th></th></tr></thead>
         <tbody>${body}</tbody></table></div>`;
 }
 

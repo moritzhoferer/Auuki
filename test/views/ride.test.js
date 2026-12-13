@@ -78,6 +78,106 @@ describe('<pacing-box>', () => {
     });
 });
 
+describe('<pacing-box> with a cadence target', () => {
+    let box;
+    const cadenceSensor = {cadence: {status: 'on', measures: ['cadence']}};
+    const $ = (selector) => box.querySelector(selector);
+
+    beforeEach(() => {
+        document.body.innerHTML = `
+            <pacing-box data-zone="none">
+                <div class="rp-pacing--status"></div>
+                <span class="rp-pacing--power"></span>
+                <span class="rp-pacing--unit"></span>
+                <span class="rp-gauge--low"></span><span class="rp-gauge--high"></span>
+                <div class="rp-gauge--needle"></div>
+                <div class="rp-gauge--avg"></div>
+                <div class="rp-second">
+                    <span class="rp-second--number"></span><span class="rp-second--cue"></span>
+                    <div class="rp-second--avg"></div><div class="rp-second--needle"></div>
+                    <span class="rp-second--range"></span>
+                </div>
+            </pacing-box>`;
+        box = document.querySelector('pacing-box');
+    });
+
+    afterEach(() => setDb({cadenceTargetRange: {low: 0, high: 0}, cadenceLap: 0, sensors: {}}));
+
+    test('no cadence target: no row, power alone', async () => {
+        setDb({ftp: 295, powerTolerance: 7, powerTargetRange: {low: 265, high: 275}, powerLap: 0,
+               watchStatus: 'started', powerDisplay: 270, cadenceTargetRange: {low: 0, high: 0}});
+        await frame();
+        expect(box.hasAttribute('data-second')).toBe(false);
+        expect(box.dataset.zone).toBe('in');
+        expect(box.dataset.powerZone).toBe('in');
+    });
+
+    test('cadence off: the box follows cadence, the power keeps its own colour', async () => {
+        setDb({ftp: 295, powerTolerance: 7, powerTargetRange: {low: 265, high: 275}, powerLap: 0,
+               watchStatus: 'started', powerDisplay: 270, sensors: cadenceSensor,
+               cadenceTargetRange: {low: 100, high: 110}, cadence: 85, cadenceLap: 0});
+        await frame();
+        expect(box.hasAttribute('data-second')).toBe(true);
+        expect(box.dataset.zone).toBe('out');
+        expect(box.dataset.powerZone).toBe('in');
+        expect($('.rp-pacing--status').textContent).toBe('▼ SPIN UP · cadence too low');
+        expect($('.rp-second').dataset.zone).toBe('out');
+        expect($('.rp-second--number').textContent).toBe('85');
+        expect($('.rp-second--cue').textContent).toBe('↑');
+        expect($('.rp-second--range').textContent).toBe('100–110');
+        expect($('.rp-second--needle').style.left).toBe('0%');
+        expect($('.rp-second--avg').style.display).toBe('none');
+    });
+
+    test('both in range: power status, no cue', async () => {
+        setDb({ftp: 295, powerTolerance: 7, powerTargetRange: {low: 265, high: 275}, powerLap: 0,
+               watchStatus: 'started', powerDisplay: 270, sensors: cadenceSensor,
+               cadenceTargetRange: {low: 100, high: 110}, cadence: 105, cadenceLap: 112});
+        await frame();
+        expect(box.dataset.zone).toBe('in');
+        expect($('.rp-pacing--status').textContent).toBe('● IN RANGE · hold it');
+        expect($('.rp-second--cue').textContent).toBe('');
+        expect($('.rp-second--avg').dataset.zone).toBe('near');
+    });
+
+    test('power is worse on a tie and when it is further off', async () => {
+        setDb({ftp: 295, powerTolerance: 7, powerTargetRange: {low: 265, high: 275}, powerLap: 0,
+               watchStatus: 'started', powerDisplay: 350, sensors: cadenceSensor,
+               cadenceTargetRange: {low: 100, high: 110}, cadence: 80});
+        await frame();
+        expect(box.dataset.zone).toBe('out');
+        expect($('.rp-pacing--status').textContent).toBe('▲ TOO HIGH · ease off');
+    });
+
+    test('no cadence sensor: the range, -- and no needle; the box follows power', async () => {
+        setDb({ftp: 295, powerTolerance: 7, powerTargetRange: {low: 265, high: 275}, powerLap: 0,
+               watchStatus: 'started', powerDisplay: 270, sensors: {},
+               cadenceTargetRange: {low: 100, high: 110}, cadence: 0});
+        await frame();
+        expect(box.hasAttribute('data-second')).toBe(true);
+        expect(box.dataset.zone).toBe('in');
+        expect($('.rp-second--number').textContent).toBe('--');
+        expect($('.rp-second--needle').style.display).toBe('none');
+        expect($('.rp-second--range').textContent).toBe('100–110');
+    });
+});
+
+describe('<next-interval> with a cadence target', () => {
+    test('lists both targets, the cadence smaller', async () => {
+        document.body.innerHTML = `<next-interval>
+            <span class="rp-next--label"></span><span class="rp-next--duration"></span><span class="rp-next--target"></span>
+        </next-interval>`;
+        setDb({ftp: 200, intensity: 100, intervalIndex: 0, workout: {intervals: [
+            {duration: 60, steps: [{duration: 60, power: 0.5}]},
+            {duration: 30, steps: [{duration: 30, power: 0.7, powerLow: 0.675, powerHigh: 0.725, cadenceLow: 100, cadenceHigh: 110}]},
+        ]}});
+        await frame();
+        const $target = document.querySelector('.rp-next--target');
+        expect($target.textContent).toBe('135–145 W · 100–110 rpm');
+        expect($target.querySelector('.rp-next--second').textContent).toBe(' · 100–110 rpm');
+    });
+});
+
 describe('<ride-controls>', () => {
     let events;
     let abort;

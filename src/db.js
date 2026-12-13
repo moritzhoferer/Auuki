@@ -61,6 +61,8 @@ let db = {
     slopeTarget: models.slopeTarget.default,
     cadenceTarget: models.cadenceTarget.default,
     powerTargetRange: {low: 0, high: 0},
+    // the step's secondary target, see models/targets.js
+    cadenceTargetRange: {low: 0, high: 0},
     intensity: 100, // workout intensity in %, scales every workout power target (watch.js)
     powerTolerance: models.powerTolerance.default,
     timeInRange: 0,
@@ -226,11 +228,13 @@ xf.reg('watch:lap', (_, db) => {
 xf.reg('watch:stopped', (_, db) => {
     db.timeInRange = timeInRange.reset();
     db.powerTargetRange = {low: 0, high: 0};
+    db.cadenceTargetRange = {low: 0, high: 0};
 });
 xf.reg('ui:auto-finish-set', (value, db) => { db.autoFinish = Boolean(value); });
 
 xf.reg('workout:done', (_, db) => {
     db.powerTargetRange = {low: 0, high: 0};
+    db.cadenceTargetRange = {low: 0, high: 0};
 });
 
 xf.reg('powerInZone', (powerInZone, db) => {
@@ -376,6 +380,9 @@ xf.reg('ui:power-tolerance-set', (tolerance, db) => {
 });
 xf.reg('ui:power-target-range-set', (range, db) => {
     db.powerTargetRange = {low: range?.low ?? 0, high: range?.high ?? 0};
+});
+xf.reg('ui:cadence-target-range-set', (range, db) => {
+    db.cadenceTargetRange = {low: range?.low ?? 0, high: range?.high ?? 0};
 });
 xf.reg('ui:weight-set', (weight, db) => {
     db.weight = models.weight.set(weight);

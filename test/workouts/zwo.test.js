@@ -173,14 +173,15 @@ describe('Zwo', () => {
             intervals: [
                 {duration: 10, steps: [{duration: 10, power: 0.50}]},
                 {duration: 15, steps: [{duration: 15, power: 0.90}]},
+                // workout steps carry no slope (issue #44): Slope, OnSlope and OffSlope are dropped
                 {duration: 10, steps: [
-                    {duration: 10, power: 0.70, slope: 2.1, cadence: 90}]},
+                    {duration: 10, power: 0.70, cadence: 90}]},
                 {duration: 15, steps: [{duration: 15, power: 0.92, cadence: 80}]},
-                {duration: 40, steps: [{duration: 40, power: 1.21, slope: 4.8}]},
-                {duration: 20, steps: [{duration: 20, power: 0.7, slope: 0.0}]},
-                {duration: 40, steps: [{duration: 40, power: 1.21, slope: 4.8}]},
-                {duration: 20, steps: [{duration: 20, power: 0.7, slope: 0.0}]},
-                {duration: 10, steps: [{duration: 10, power: 0, slope: 0, cadence: 90}]},
+                {duration: 40, steps: [{duration: 40, power: 1.21}]},
+                {duration: 20, steps: [{duration: 20, power: 0.7}]},
+                {duration: 40, steps: [{duration: 40, power: 1.21}]},
+                {duration: 20, steps: [{duration: 20, power: 0.7}]},
+                {duration: 10, steps: [{duration: 10, power: 0, cadence: 90}]},
             ],
         };
 
@@ -370,6 +371,8 @@ describe('Zwo SteadyState power range', () => {
         expect(step.powerHigh).toBe(0.6);
         expect(step.power).toBeCloseTo(0.55, 10);
         expect(step.cadence).toBe(90);
+        expect(step.cadenceLow).toBe(85);
+        expect(step.cadenceHigh).toBe(95);
         expect(step.messages).toStrictEqual([{duration: 10, offset: 0, message: 'Settle in'}]);
     });
 
@@ -380,6 +383,16 @@ describe('Zwo SteadyState power range', () => {
 
         expect(zwo.Elements.SteadyState.fromInterval(interval)).toStrictEqual({
             element: 'SteadyState', Duration: 1500, PowerLow: 0.898, PowerHigh: 0.932,
+        });
+    });
+
+    test('fromInterval writes the cadence range back', () => {
+        const interval = {duration: 60, steps: [
+            {duration: 60, power: 0.75, cadence: 105, cadenceLow: 100, cadenceHigh: 110},
+        ]};
+
+        expect(zwo.Elements.SteadyState.fromInterval(interval)).toStrictEqual({
+            element: 'SteadyState', Duration: 60, Power: 0.75, CadenceLow: 100, CadenceHigh: 110,
         });
     });
 
@@ -413,5 +426,26 @@ describe('Zwo SteadyState power range', () => {
         expect(again.intervals).toStrictEqual(workout.intervals);
         expect(again.intervals[1].steps[0].powerLow).toBe(0.898);
         expect(again.intervals[1].steps[0].powerHigh).toBe(0.932);
+    });
+});
+
+describe('slope: terrain, not a workout target (issue #44)', () => {
+    test('structured steps drop Slope, OnSlope and OffSlope', () => {
+        const res = zwo.readToInterval(`
+        <workout_file><workout>
+            <SteadyState Duration="90" Power="0.5" Slope="1"/>
+            <IntervalsT Repeat="1" OnDuration="40" OffDuration="20" OnPower="1.21" OffPower="0.44" OnSlope="4" OffSlope="0"/>
+        </workout></workout_file>`);
+        const steps = res.intervals.flatMap(i => i.steps);
+        expect(steps.some(step => 'slope' in step)).toBe(false);
+        expect(steps.map(step => step.power)).toEqual([0.5, 1.21, 0.44]);
+    });
+
+    test('a FreeRide course (Sim) keeps its slopes', () => {
+        const res = zwo.readToInterval(`
+        <workout_file><workout>
+            <FreeRide Duration="120" Sim="2,60,5,60"/>
+        </workout></workout_file>`);
+        expect(res.intervals[0].steps.map(step => step.slope)).toEqual([2, 5]);
     });
 });

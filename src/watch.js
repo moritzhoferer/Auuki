@@ -1,6 +1,7 @@
 import { equals, exists, empty, xf } from './functions.js';
 import { models } from './models/models.js';
 import { EventType } from './activity/enums.js';
+import { cadenceRange } from './models/targets.js';
 import { stepRange, scaleRange, scaleWatts, clampIntensity, intensityLimits,
          autoStartWatts, autoStartDefault, } from './models/range.js';
 
@@ -479,6 +480,7 @@ xf.reg('watch:stepIndex',     (index, db) => {
     } else {
         xf.dispatch('ui:cadence-target-set', 0);
     }
+    xf.dispatch('ui:cadence-target-range-set', cadenceRange(step));
 });
 
 // the power target and range of a workout step, scaled by the workout intensity

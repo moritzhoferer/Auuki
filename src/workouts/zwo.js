@@ -68,10 +68,14 @@ function attributesToStep(args = {}) {
     }, {});
 }
 
+// Workout steps carry no slope: on a trainer a slope is terrain, not a training target
+// (issue #44). Slope stays for courses: FreeRide Sim / Track builds its steps itself.
+const isSlope = (key) => /Slope/.test(key);
+
 function Step(element) {
     const spec = {
         element: element,
-        filter:  (key) => !equals(key, 'element') && !equals(key, 'children'),
+        filter:  (key) => !equals(key, 'element') && !equals(key, 'children') && !isSlope(key),
         toName:  (key) => key.toLowerCase(),
     };
 
@@ -81,7 +85,7 @@ function Step(element) {
 function OnStep(element) {
     const spec = {
         element:    element,
-        filter: (key) => key.startsWith('On') || equals(key, 'Cadence'),
+        filter: (key) => (key.startsWith('On') || equals(key, 'Cadence')) && !isSlope(key),
         toName: (key) => key.replace(/On/g,'').toLocaleLowerCase(),
     };
 
@@ -91,7 +95,7 @@ function OnStep(element) {
 function OffStep(element) {
     const spec = {
         element:    element,
-        filter: (key) => key.startsWith('Off') || key.endsWith('Resting'),
+        filter: (key) => (key.startsWith('Off') || key.endsWith('Resting')) && !isSlope(key),
         toName: (key) => key.replace(/On|Off|Resting/g,'').toLocaleLowerCase(),
     };
 
@@ -563,6 +567,7 @@ function SteadyState(args = {}) {
         const cadenceLow  = element.CadenceLow;
         const cadenceHigh = element.CadenceHigh;
 
+        // the midpoint stays the single cadence, the range is kept on the step below
         if(!exists(cadence) && (exists(cadenceLow) || exists(cadenceHigh))) {
             const avgCadence = [cadenceLow, cadenceHigh]
                 .filter(exists)
@@ -589,7 +594,6 @@ function SteadyState(args = {}) {
         }
         else {
             element.Power = 0;
-            element.Slope = 0;
             step = Step(element);
         }
 
@@ -597,6 +601,11 @@ function SteadyState(args = {}) {
         if(exists(powerLow) && exists(powerHigh)) {
             step.powerLow  = Math.min(powerLow, powerHigh);
             step.powerHigh = Math.max(powerLow, powerHigh);
+        }
+        // a cadence range is a secondary target (models/targets.js)
+        if(exists(cadenceLow) && exists(cadenceHigh)) {
+            step.cadenceLow  = Math.min(cadenceLow, cadenceHigh);
+            step.cadenceHigh = Math.max(cadenceLow, cadenceHigh);
         }
 
         return first(assignMessages([{
@@ -613,6 +622,11 @@ function SteadyState(args = {}) {
             delete res.Power;
             res.PowerLow  = step.powerLow;
             res.PowerHigh = step.powerHigh;
+        }
+        if(exists(step.cadenceLow) && exists(step.cadenceHigh)) {
+            delete res.Cadence;
+            res.CadenceLow  = step.cadenceLow;
+            res.CadenceHigh = step.cadenceHigh;
         }
 
         return res;
