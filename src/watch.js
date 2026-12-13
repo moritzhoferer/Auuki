@@ -3,6 +3,7 @@ import { models } from './models/models.js';
 import { EventType } from './activity/enums.js';
 import { cadenceRange } from './models/targets.js';
 import { Handover } from './handover.js';
+import { isFreeStep } from './models/handover.js';
 import { stepRange, scaleRange, scaleWatts, clampIntensity, intensityLimits,
          autoStartWatts, autoStartDefault, } from './models/range.js';
 
@@ -96,7 +97,7 @@ class Watch {
         // UI subs
         xf.sub('ui:workoutStart', e => { self.startWorkout();   });
         xf.sub('ui:watchStart',   e => { self.start();          });
-        xf.sub('workout:restore', e => { self.restoreWorkout(); });
+        xf.reg('workout:restore', (_, db) => { self.restoreWorkout(db); });
         xf.sub('ui:watchPause',   e => { self.pause();          });
         xf.reg('ui:watchResume', (_, db) => { if(db.unsavedElapsed == null) self.resume(); });
         xf.reg('ui:watchLap', (_, db) => { if(db.unsavedElapsed == null) self.lap(); });
@@ -200,12 +201,9 @@ class Watch {
         let intervalTime = 0;
         let stepTime     = 0;
 
-        if(exists(self.intervals)) {
+        if(self.intervals[0]?.steps?.length) {
             intervalTime = self.intervals[0]?.duration ?? 0;
-            stepTime     = self.intervals[0]?.steps[0].duration ?? 0;
-
-            xf.dispatch('watch:intervalIndex',  0);
-            xf.dispatch('watch:stepIndex', 0);
+            stepTime     = self.intervals[0].steps[0].duration ?? 0;
 
             xf.dispatch('workout:started');
 
@@ -213,6 +211,8 @@ class Watch {
             xf.dispatch('watch:stepDuration',     stepTime);
             xf.dispatch('watch:lapTime',          intervalTime);
             xf.dispatch('watch:stepTime',         stepTime);
+            xf.dispatch('watch:intervalIndex',    0);
+            xf.dispatch('watch:stepIndex',        0);
         }
 
         if(exists(self.points)) {
@@ -225,10 +225,13 @@ class Watch {
 
         self.dispatchTextEvent();
     }
-    restoreWorkout() {
+    restoreWorkout(db) {
         const self = this;
 
         if(self.isWorkoutStarted()) {
+            this.restoredStep = true;
+            const step = db.workout?.intervals?.[db.intervalIndex]?.steps?.[db.stepIndex];
+            xf.dispatch('ui:cadence-target-range-set', cadenceRange(step));
             xf.dispatch('workout:started');
         }
         if(self.isStarted()) {
@@ -238,6 +241,10 @@ class Watch {
     resume() {
         const self = this;
         if(!self.isStarted()) {
+            if(self.restoredStep && self.isWorkoutStarted()) {
+                self.restoredStep = false;
+                xf.dispatch('watch:restore-step');
+            }
             timer.postMessage('start');
             xf.dispatch('watch:started');
 
@@ -279,16 +286,15 @@ class Watch {
             // should be called after event and lap are created
             xf.dispatch('watch:stopped');
 
-            if(exists(self.intervals)) {
-                xf.dispatch('watch:intervalIndex', 0);
-                xf.dispatch('watch:stepIndex',     0);
-            }
+            self.restoredStep = false;
+            xf.dispatch('watch:reset-position');
             xf.dispatch('watch:elapsed', 0);
             xf.dispatch('watch:lapTime', 0);
         }
     }
     onTick() {
         const self   = this;
+        if(!self.isStarted()) return;
         let elapsed  = self.elapsed + 1;
         let lapTime  = self.lapTime;
         let stepTime = self.stepTime;
@@ -306,6 +312,7 @@ class Watch {
         xf.dispatch('watch:elapsed',  elapsed);
         xf.dispatch('watch:lapTime',  lapTime);
         xf.dispatch('watch:stepTime', stepTime);
+        if(self.isWorkoutStarted()) xf.dispatch('handover:tick', stepTime);
 
         if(self.isWorkoutStarted() &&
            (stepTime <= 0) &&
@@ -442,6 +449,7 @@ class Watch {
         xf.dispatch('watch:lap');
     }
     dispatchStep(stepDuration, stepIndex) {
+        this.restoredStep = false;
         xf.dispatch('watch:stepDuration', stepDuration);
         xf.dispatch('watch:stepTime',     stepDuration);
         xf.dispatch('watch:stepIndex',    stepIndex);
@@ -458,39 +466,49 @@ xf.reg('watch:workoutTextEvent', (message, db) => {
     db.workoutTextEvent = message;
 });
 xf.reg('watch:intervalIndex', (index, db) => db.intervalIndex    = index);
-xf.reg('watch:stepIndex',     (index, db) => {
-    db.stepIndex         = index;
-    const intervalIndex  = db.intervalIndex;
-    const powerTarget    = db.workout.intervals[intervalIndex].steps[index].power;
-    const slopeTarget    = db.workout.intervals[intervalIndex].steps[index].slope;
-    const cadenceTarget  = db.workout.intervals[intervalIndex].steps[index].cadence;
-    const distanceTarget = db.workout.intervals[intervalIndex].steps[index].distance;
-    const step           = db.workout.intervals[intervalIndex].steps[index];
+xf.reg('watch:reset-position', (_, db) => {
+    db.intervalIndex = 0;
+    db.stepIndex = 0;
+});
+xf.reg('watch:stepIndex', (index, db) => {
+    db.stepIndex = index;
+    setStepTargets(db);
+});
+xf.reg('watch:restore-step', (_, db) => setStepTargets(db, db.slopeTarget));
+
+function setStepTargets(db, restoredSlope) {
+    const {intervalIndex, stepIndex, stepTime: seconds} = db;
+    const intervals = db.workout?.intervals;
+    const step = stepWithTerrain(intervals?.[intervalIndex], stepIndex);
+    if(!step) return;
 
     // free steps in ERG hand over to slope, before the power target goes out
-    xf.dispatch('handover:step', {step, next: stepAfter(db.workout.intervals, intervalIndex, index)});
+    xf.dispatch('handover:step', {step, next: stepAfter(intervals, intervalIndex, stepIndex), seconds, restoredSlope});
     setPowerTargets(step, db);
 
     // set targets only, the control mode stays the user's choice
-    if(exists(slopeTarget)) {
-        xf.dispatch('ui:slope-target-set', slopeTarget);
+    if(exists(step.slope) && !db.modeOverride) {
+        xf.dispatch('ui:slope-target-set', step.slope);
     }
-    if(exists(distanceTarget)) {
-        xf.dispatch('ui:distance-target-set', distanceTarget);
-    }
-    if(exists(cadenceTarget)) {
-        xf.dispatch('ui:cadence-target-set', cadenceTarget);
-    } else {
-        xf.dispatch('ui:cadence-target-set', 0);
-    }
+    if(exists(step.distance)) xf.dispatch('ui:distance-target-set', step.distance);
+    xf.dispatch('ui:cadence-target-set', step.cadence ?? 0);
     xf.dispatch('ui:cadence-target-range-set', cadenceRange(step));
-});
+}
 
 // the step after this one, across intervals
 function stepAfter(intervals = [], intervalIndex, stepIndex) {
-    const steps = intervals[intervalIndex]?.steps ?? [];
-    if(stepIndex + 1 < steps.length) return steps[stepIndex + 1];
-    return intervals[intervalIndex + 1]?.steps?.[0];
+    const interval = intervals[intervalIndex];
+    if(stepIndex + 1 < interval.steps.length) return stepWithTerrain(interval, stepIndex + 1);
+    return stepWithTerrain(intervals[intervalIndex + 1], 0);
+}
+
+function stepWithTerrain(interval, index) {
+    const step = interval?.steps?.[index];
+    if(!exists(step?.slope) || step.terrain) return step;
+    // Saved ZWO workouts predate the terrain flag. A flat single free step used
+    // to get a placeholder slope of zero, even without Sim or Track.
+    if(isFreeStep(step) && (step.slope !== 0 || exists(step.distance) || interval.steps.length > 1)) return step;
+    return {...step, slope: undefined};
 }
 
 // the power target and range of a workout step, scaled by the workout intensity

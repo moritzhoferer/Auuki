@@ -449,3 +449,19 @@ describe('slope: terrain, not a workout target (issue #44)', () => {
         expect(res.intervals[0].steps.map(step => step.slope)).toEqual([2, 5]);
     });
 });
+
+test('cadence ranges survive FreeRide and repeat imports and a ZWO round trip', () => {
+    const workout = zwo.readToInterval(`
+        <workout_file><workout>
+            <FreeRide Duration="30" CadenceLow="100" CadenceHigh="110"/>
+            <IntervalsT Repeat="2" OnDuration="30" OffDuration="15" OnPower="0.8" OffPower="0.5"
+                CadenceLow="60" CadenceHigh="70" CadenceResting="90"/>
+        </workout></workout_file>`);
+    const steps = workout.intervals.map(interval => interval.steps[0]);
+    expect(steps.map(step => [step.cadenceLow, step.cadenceHigh, step.cadence])).toEqual([
+        [100, 110, 105], [60, 70, 65], [undefined, undefined, 90],
+        [60, 70, 65], [undefined, undefined, 90],
+    ]);
+    const exported = zwo.readToInterval(zwo.write(zwo.fromInterval(workout)));
+    expect(exported.intervals).toEqual(workout.intervals);
+});
