@@ -12,6 +12,7 @@
 //
 
 import { exists } from '../functions.js';
+import { windResistance } from '../physics.js';
 
 const leadIn = {
     gear:   15, // seconds before the free step: choose your gear
@@ -22,10 +23,10 @@ const leadIn = {
 // more than this off the expected power is about one full gear: correct once
 const correctionThreshold = 0.10;
 
-// the road model the app sends with every slope (FTMS indoor bike simulation defaults)
+// the road model the app sends with every slope (the trainer simulation defaults)
 const road = {
     crr:       0.004, // rolling resistance
-    wind:      0.51,  // kg/m, ½ · air density · CdA
+    wind:      windResistance, // kg/m, ½ · air density · CdA, as the virtual speed
     equipment: 10,    // kg, bike and kit on top of the rider's weight
     g:         9.81,
 };

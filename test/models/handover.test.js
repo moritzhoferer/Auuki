@@ -6,6 +6,7 @@ import { xf } from '../../src/functions.js';
 import { isFreeStep, leadInPhase, matchedSlope, needsCorrection, slopeCorrection,
          handoverText, freeSteps, restoreOffset, backupOffset, road, } from '../../src/models/handover.js';
 import { Handover } from '../../src/handover.js';
+import { windResistance } from '../../src/physics.js';
 
 // the power the road model gives at this slope and speed, the inverse of matchedSlope
 function roadPower(slope, kmh, weight = 75) {
@@ -248,5 +249,12 @@ describe('handover', () => {
         xf.dispatch('watch:stopped');
         expect(modes).toEqual(['sim', null]);
         expect(cues.at(-1)).toEqual({phase: 'none', seconds: 0});
+    });
+});
+
+describe('road model', () => {
+    test('trainers get the virtual road air drag, ½ · 1.275 kg/m³ · 0.4 m²', () => {
+        expect(windResistance).toBe(0.26);
+        expect(road.wind).toBe(windResistance);
     });
 });
