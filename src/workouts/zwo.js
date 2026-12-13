@@ -68,10 +68,21 @@ function attributesToStep(args = {}) {
     }, {});
 }
 
+// Workout steps carry no slope: on a trainer a slope is terrain, not a training target
+// (issue #44). Slope stays for courses: FreeRide Sim / Track builds its steps itself.
+const isSlope = (key) => /Slope/.test(key);
+
+function cadenceTargets({Cadence, CadenceLow, CadenceHigh}) {
+    const bounds = [CadenceLow, CadenceHigh].filter(exists);
+    const cadence = Cadence ?? (bounds.length ? Math.round((bounds[0] + bounds.at(-1)) / 2) : undefined);
+    if(bounds.length === 2) return {cadence, cadenceLow: Math.min(...bounds), cadenceHigh: Math.max(...bounds)};
+    return exists(cadence) ? {cadence} : {};
+}
+
 function Step(element) {
     const spec = {
         element: element,
-        filter:  (key) => !equals(key, 'element') && !equals(key, 'children'),
+        filter:  (key) => !equals(key, 'element') && !equals(key, 'children') && !isSlope(key),
         toName:  (key) => key.toLowerCase(),
     };
 
@@ -81,7 +92,7 @@ function Step(element) {
 function OnStep(element) {
     const spec = {
         element:    element,
-        filter: (key) => key.startsWith('On') || equals(key, 'Cadence'),
+        filter: (key) => (key.startsWith('On') || equals(key, 'Cadence')) && !isSlope(key),
         toName: (key) => key.replace(/On/g,'').toLocaleLowerCase(),
     };
 
@@ -91,7 +102,7 @@ function OnStep(element) {
 function OffStep(element) {
     const spec = {
         element:    element,
-        filter: (key) => key.startsWith('Off') || key.endsWith('Resting'),
+        filter: (key) => (key.startsWith('Off') || key.endsWith('Resting')) && !isSlope(key),
         toName: (key) => key.replace(/On|Off|Resting/g,'').toLocaleLowerCase(),
     };
 
@@ -322,7 +333,7 @@ function IntervalsT(args = {}) {
         const duration   = calcDuration(element);
         const stepsCount = existance(element.Repeat, 1);
 
-        const onStep  = OnStep(element);
+        const onStep  = {...OnStep(element), ...cadenceTargets(element)};
         const offStep = OffStep(element);
         const steps   = repeat(stepsCount)(function(acc) {
             acc.push({duration: onStep.duration, steps: [onStep]});
@@ -370,10 +381,10 @@ function FreeRide(args = {}) {
         if(exists(sim)) {
             for(let i=0; i< sim.length; i+=2) {
                 simDuration += sim[i+1];
-                steps.push({duration: sim[i+1], slope: sim[i], power});
+                steps.push({duration: sim[i+1], slope: sim[i], power, terrain: true});
             }
             if(simDuration < duration) {
-                steps.push({duration: (duration - simDuration), slope, power});
+                steps.push({duration: (duration - simDuration), slope, power, terrain: true});
             }
             if(simDuration > duration) {
                 duration = simDuration;
@@ -381,10 +392,11 @@ function FreeRide(args = {}) {
         } else if(exists(track)) {
             for(let i=0; i< track.length; i+=2) {
                 trackDistance += track[i+1];
-                steps.push({distance: track[i+1], slope: track[i], power});
+                steps.push({distance: track[i+1], slope: track[i], power, terrain: true});
             }
         } else {
-            steps.push({duration, slope, power});
+            // Free efforts can still have a cadence cue.
+            steps.push({duration, power, ...cadenceTargets(element)});
         }
 
         let interval = {};
@@ -559,38 +571,27 @@ function SteadyState(args = {}) {
         const power     = element.Power;
         const powerLow  = element.PowerLow;
         const powerHigh = element.PowerHigh;
-        const cadence     = element.Cadence;
-        const cadenceLow  = element.CadenceLow;
-        const cadenceHigh = element.CadenceHigh;
-
-        if(!exists(cadence) && (exists(cadenceLow) || exists(cadenceHigh))) {
-            const avgCadence = [cadenceLow, cadenceHigh]
-                .filter(exists)
-                .reduce((acc, x, _, { length }) => acc + x / length, 0);
-            element.Cadence = Math.round(avgCadence);
-            element.CadenceLow = undefined;
-            element.CadenceHigh = undefined;
-        }
+        const {Cadence, CadenceLow, CadenceHigh, ...attrs} = element;
+        const cadence = cadenceTargets({Cadence, CadenceLow, CadenceHigh});
 
         let step = {};
 
         if(exists(power)) {
-            element.PowerLow = undefined;
-            element.PowerHigh = undefined;
-            step = Step(element);
+            attrs.PowerLow = undefined;
+            attrs.PowerHigh = undefined;
+            step = Step(attrs);
         }
         else if(exists(powerLow) || exists(powerHigh)) {
-            element.Power = [powerLow, powerHigh]
+            attrs.Power = [powerLow, powerHigh]
                 .filter(exists)
                 .reduce((acc, x, _, { length }) => acc + x / length, 0);
-            element.PowerLow = undefined;
-            element.PowerHigh = undefined;
-            step = Step(element);
+            attrs.PowerLow = undefined;
+            attrs.PowerHigh = undefined;
+            step = Step(attrs);
         }
         else {
-            element.Power = 0;
-            element.Slope = 0;
-            step = Step(element);
+            attrs.Power = 0;
+            step = Step(attrs);
         }
 
         // keep the range as a target, power stays the single (ERG) target
@@ -598,10 +599,9 @@ function SteadyState(args = {}) {
             step.powerLow  = Math.min(powerLow, powerHigh);
             step.powerHigh = Math.max(powerLow, powerHigh);
         }
-
         return first(assignMessages([{
             duration: duration,
-            steps: [step],
+            steps: [{...step, ...cadence}],
         }], element.children));
     }
 
@@ -613,6 +613,11 @@ function SteadyState(args = {}) {
             delete res.Power;
             res.PowerLow  = step.powerLow;
             res.PowerHigh = step.powerHigh;
+        }
+        if(exists(step.cadenceLow) && exists(step.cadenceHigh)) {
+            delete res.Cadence;
+            res.CadenceLow  = step.cadenceLow;
+            res.CadenceHigh = step.cadenceHigh;
         }
 
         return res;

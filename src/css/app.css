@@ -489,16 +489,18 @@ workout-preview { display: flex; flex-direction: column; gap: 8px; }
 .preview--description p { margin-top: 6px; white-space: pre-line; }
 
 /* ready check: profile and interval table show the same interval */
-.profile--interactive rect { cursor: pointer; transition: opacity .12s; }
+.profile--interactive rect { transition: opacity .12s; }
 .profile--interactive.has-active rect:not(.active) { opacity: .35; }
 .preview--first {
-    display: grid; grid-template-columns: 6ch 12ch 10ch minmax(0, 1fr); column-gap: 16px;
+    display: grid; grid-template-columns: var(--readout-cols, 6ch 12ch minmax(0, 1fr)); column-gap: 16px;
     min-height: 1.5em; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .preview--first > span { overflow: hidden; text-overflow: ellipsis; }
+/* one column per measure, in the order of the table (set inline from the workout) */
+.preview--first .readout--value { text-align: right; }
 .preview--first .readout--time { color: var(--text); }
 /* numbers right aligned: the units stay in place, only the digits change */
-.preview--first .readout--time, .preview--first .readout--target, .preview--first .readout--percent { text-align: right; }
+.preview--first .readout--time { text-align: right; }
 @media (max-width: 480px) {
     .preview--first { column-gap: 10px; }
 }
@@ -509,10 +511,9 @@ workout-preview { display: flex; flex-direction: column; gap: 8px; }
     position: sticky; top: 0; background: var(--surface);
     color: var(--muted); font-weight: 500; text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--border);
 }
-.interval-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.interval-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); }
 .interval-table .num { white-space: nowrap; text-align: right; }
 .interval-table tr.active td { background: var(--surface-2); }
-.interval-table tr[aria-selected="true"] td:first-child { box-shadow: inset 3px 0 0 var(--text); }
 .preview--label { color: var(--muted); }
 @media (max-width: 480px) {
     .interval-table th, .interval-table td { padding: 6px 4px; }
@@ -721,7 +722,7 @@ ride-grid > [hidden] { display: none !important; }
 ride-grid > * { min-width: 0; min-height: 0; }
 /* rows below 64 px (a phone in landscape): the essentials only, nothing spills out of a tile */
 ride-grid[data-compact] pacing-box { overflow: hidden; }
-ride-grid[data-compact] .rp-stats { display: none; }
+ride-grid[data-compact] .rp-slot { display: none; }
 
 .ride-profile, .tile {
     background: var(--surface);
@@ -777,16 +778,20 @@ pacing-box[data-zone="out"]  { --c: var(--out); }
 pacing-box[data-step="s"]  { --num: 72px;  --tv: 18px; --zh: 14px; --st: .75rem; --sv: 1.1rem; --pg: 4px; }
 pacing-box[data-step="l"]  { --num: 148px; --tv: 24px; --zh: 26px; --st: .95rem; --sv: 1.5rem; --pg: 12px; }
 pacing-box[data-step="xl"] { --num: 240px; --tv: 28px; --zh: 34px; --st: 1.1rem; --sv: 1.9rem; --pg: 16px; --py: 16px; --px: 20px; }
-.rp-pacing--status { min-height: 1.4em; padding-right: 4.5em; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: var(--st); }
+.rp-pacing--status { min-height: 1.4em; padding-right: 4.5em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: var(--st); }
 .rp-pacing--value { display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
 /* the free room goes above the number and below the stats, never between them */
 .rp-pacing--value { margin-top: auto; }
-.rp-stats { margin-bottom: auto; }
+.rp-slot { margin-bottom: auto; }
 .rp-pacing--power { color: var(--text-display); font-size: var(--num); font-weight: 800; line-height: .9; letter-spacing: -.02em; }
 /* the unit sits on the status line, top right, so the number has the whole width: up to 1999 W */
 .rp-pacing--unit { position: absolute; top: var(--py); right: var(--px); color: var(--muted); font-size: calc(var(--st) + 1px); line-height: calc(var(--st) * 1.4); white-space: nowrap; }
-pacing-box:is([data-zone="in"], [data-zone="near"], [data-zone="out"]) :is(.rp-pacing--status, .rp-pacing--power) { color: var(--c); }
-pacing-box[data-zone="none"] .rp-gauge { visibility: hidden; }
+/* the status line follows the box (the worse target), the number its own power zone */
+pacing-box:is([data-zone="in"], [data-zone="near"], [data-zone="out"]) .rp-pacing--status { color: var(--c); }
+pacing-box[data-power-zone="in"]   .rp-pacing--power { color: var(--in); }
+pacing-box[data-power-zone="near"] .rp-pacing--power { color: var(--near); }
+pacing-box[data-power-zone="out"]  .rp-pacing--power { color: var(--out); }
+pacing-box:is(:not([data-power-zone]), [data-power-zone="none"]) .rp-gauge { visibility: hidden; }
 /* free ride: no gauge, the number sits in the middle */
 body[data-ride-kind="free"] .rp-pacing--value { margin-block: auto; }
 
@@ -828,8 +833,13 @@ pacing-box.instant .rp-gauge--needle { transition-duration: .25s; }
     background: var(--text);
 }
 
+/* the slot under the gauge: the legend, or the secondary target row in its place. One fixed
+   height for both, so a step change swaps what is in it and nothing moves. */
+.rp-slot { --slot: max(calc(var(--sv) * 1.3), 24px); height: var(--slot); display: grid; align-items: center; }
+pacing-box[data-second] .rp-stats, pacing-box:not([data-second]) .rp-second { display: none; }
+
 /* interval stats under the gauge; the diamond matches the average marker */
-.rp-stats { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.rp-stats { display: flex; flex-wrap: wrap; gap: 4px 20px; max-height: var(--slot); overflow: hidden; }
 .rp-stat { display: inline-flex; align-items: baseline; gap: 6px; }
 .rp-stat--label { color: var(--muted); font-size: var(--st); }
 .rp-stat--value { font-size: var(--sv); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -837,6 +847,40 @@ pacing-box.instant .rp-gauge--needle { transition-duration: .25s; }
 .rp-stats:has(lap-power-status[data-zone="in"])   .rp-legend--avg { background: var(--in); }
 .rp-stats:has(lap-power-status[data-zone="near"]) .rp-legend--avg { background: var(--near); }
 .rp-stats:has(lap-power-status[data-zone="out"])  .rp-legend--avg { background: var(--out); }
+
+/* secondary target: value, ↑ / ↓ cue (its column is always there), a 6 px gauge with the same
+   zones as the power gauge, range edges as ticks, needle and interval-average diamond, the range */
+.rp-second {
+    display: grid; grid-template-columns: auto 1.1em minmax(0, 1fr) auto; align-items: center; gap: 0 8px;
+    height: var(--slot); font-variant-numeric: tabular-nums;
+}
+.rp-second--value { display: inline-flex; align-items: baseline; gap: 4px; min-width: 4.6em; white-space: nowrap; }
+.rp-second--number { font-size: var(--sv); font-weight: 700; line-height: 1; }
+.rp-second--unit, .rp-second--range { color: var(--muted); font-size: var(--st); white-space: nowrap; }
+.rp-second--cue { font-size: var(--sv); font-weight: 800; line-height: 1; text-align: center; }
+.rp-second[data-zone="in"]   :is(.rp-second--number, .rp-second--cue) { color: var(--in); }
+.rp-second[data-zone="near"] :is(.rp-second--number, .rp-second--cue) { color: var(--near); }
+.rp-second[data-zone="out"]  :is(.rp-second--number, .rp-second--cue) { color: var(--out); }
+.rp-second--gauge { position: relative; height: 100%; }
+.rp-second--track { position: absolute; left: 0; right: 0; top: calc(50% - 5px); display: flex; height: 6px; border-radius: 3px; overflow: hidden; }
+.rp-second--tick { position: absolute; top: calc(50% - 9px); width: 2px; height: 14px; margin-left: -1px; background: var(--text); }
+.rp-second--tick-low  { left: 30%; }
+.rp-second--tick-high { left: 70%; }
+.rp-second--needle {
+    position: absolute; top: calc(50% - 10px); left: 50%;
+    width: 4px; height: 16px; margin-left: -2px; border-radius: 2px;
+    background: var(--text); box-shadow: 0 0 0 2px var(--bg);
+    transition: left 1s linear;
+}
+.rp-second--avg {
+    position: absolute; top: calc(50% + 4px); left: 50%;
+    width: 7px; height: 7px; margin-left: -3.5px; transform: rotate(45deg);
+    background: var(--muted); transition: left 1s linear;
+}
+.rp-second--avg[data-zone="in"]   { background: var(--in); }
+.rp-second--avg[data-zone="near"] { background: var(--near); }
+.rp-second--avg[data-zone="out"]  { background: var(--out); }
+@media (prefers-reduced-motion: reduce) { .rp-second--needle, .rp-second--avg { transition: none; } }
 
 /* field tiles: S is 1 row, M is 2 rows with a bigger number */
 .ride-fields { display: grid; grid-auto-rows: var(--unit); gap: var(--gap); }
@@ -873,6 +917,7 @@ next-interval {
 .rp-next--label, .rp-next--duration { font-weight: 600; }
 .rp-next--target { justify-self: end; color: var(--text); font-weight: 700; white-space: nowrap; }
 .rp-next--duration:empty, .rp-next--target:empty { display: none; }
+.rp-next--second { color: var(--muted); font-size: .85em; font-weight: 600; }
 
 /* profile: 1 to 3 rows, the drawing takes what the times leave */
 ride-profile { display: flex; flex-direction: column; gap: 3px; }
@@ -960,9 +1005,9 @@ workout-editor { display: flex; flex-direction: column; gap: var(--gap); }
 .editor--table { overflow-x: auto; }
 .editor--row {
     display: grid;
-    grid-template-columns: 44px repeat(6, minmax(64px, 1fr));
+    grid-template-columns: 44px repeat(5, minmax(56px, 1fr));
     gap: 4px;
-    min-width: 480px;
+    min-width: 344px;
     margin-bottom: 4px;
 }
 .editor--th { font-size: .8rem; color: var(--muted); padding: 4px; text-align: center; }
@@ -1106,3 +1151,7 @@ ride-grid[data-strip] .ride-fields[data-size="m"] metric-tile { grid-row: auto; 
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }
 }
+/* free steps in ERG: the lead-in cue, one line at every size */
+pacing-box[data-handover] .rp-pacing--status { color: var(--text); }
+/* a free step has no range: the legend keeps only the interval average */
+pacing-box[data-free] .rp-stat--range { display: none; }

@@ -457,6 +457,74 @@ let workouts = [
 </workout_file>`,
 `<workout_file>
     <author>Auuki</author>
+    <name>Cadence Drills</name>
+    <category>Technique</category>
+    <description>Pedalling drills with a cadence range next to the power range. Spin-ups at 100–110 rpm, low-cadence strength at 60–70 rpm and steady blocks at a single cadence (95 rpm). Easy power throughout, the work is in the legs' speed and torque.</description>
+    <sportType>bike</sportType>
+    <tags>
+    </tags>
+    <workout>
+        <Warmup Duration="480" PowerLow="0.45" PowerHigh="0.65"/>
+        <SteadyState Duration="120" PowerLow="0.58" PowerHigh="0.65"><textevent timeoffset="0" message="Settle in, own cadence"/></SteadyState>
+        <SteadyState Duration="60" PowerLow="0.60" PowerHigh="0.70" CadenceLow="100" CadenceHigh="110"><textevent timeoffset="0" message="Spin-up 1"/></SteadyState>
+        <SteadyState Duration="60" PowerLow="0.50" PowerHigh="0.60"><textevent timeoffset="0" message="Easy"/></SteadyState>
+        <SteadyState Duration="60" PowerLow="0.60" PowerHigh="0.70" CadenceLow="100" CadenceHigh="110"><textevent timeoffset="0" message="Spin-up 2"/></SteadyState>
+        <SteadyState Duration="60" PowerLow="0.50" PowerHigh="0.60"><textevent timeoffset="0" message="Easy"/></SteadyState>
+        <SteadyState Duration="60" PowerLow="0.60" PowerHigh="0.70" CadenceLow="105" CadenceHigh="115"><textevent timeoffset="0" message="Spin-up 3, faster"/></SteadyState>
+        <SteadyState Duration="180" PowerLow="0.50" PowerHigh="0.60"><textevent timeoffset="0" message="Recover"/></SteadyState>
+        <SteadyState Duration="180" PowerLow="0.78" PowerHigh="0.85" CadenceLow="60" CadenceHigh="70"><textevent timeoffset="0" message="Low cadence 1, seated"/></SteadyState>
+        <SteadyState Duration="120" PowerLow="0.50" PowerHigh="0.60"><textevent timeoffset="0" message="Easy"/></SteadyState>
+        <SteadyState Duration="180" PowerLow="0.78" PowerHigh="0.85" CadenceLow="60" CadenceHigh="70"><textevent timeoffset="0" message="Low cadence 2, seated"/></SteadyState>
+        <SteadyState Duration="120" PowerLow="0.50" PowerHigh="0.60"><textevent timeoffset="0" message="Easy"/></SteadyState>
+        <SteadyState Duration="240" Power="0.72" Cadence="95"><textevent timeoffset="0" message="Steady at 95 rpm"/></SteadyState>
+        <SteadyState Duration="60" PowerLow="0.50" PowerHigh="0.60"><textevent timeoffset="0" message="Easy"/></SteadyState>
+        <SteadyState Duration="240" Power="0.72" Cadence="95"><textevent timeoffset="0" message="Steady at 95 rpm"/></SteadyState>
+        <Cooldown Duration="300" PowerLow="0.60" PowerHigh="0.40"/>
+    </workout>
+</workout_file>`,
+`<workout_file>
+    <author>Auuki</author>
+    <name>Free Ride Transition Check</name>
+    <category>Technique</category>
+    <description>Start in ERG. After an easy warm-up, ride three rounds of 90 seconds in Zone 2 and one minute at your own pace. During the handover cue, choose a gear and hold your cadence steady until the free minute starts. Then aim for mid-Zone 3 (about 81% of FTP). Check that ERG returns after each free minute.</description>
+    <sportType>bike</sportType>
+    <workout>
+        <Warmup Duration="180" PowerLow="0.45" PowerHigh="0.60"/>
+        <SteadyState Duration="90" Power="0.65"/>
+        <FreeRide Duration="60"><textevent timeoffset="0" message="Free 1 of 3: aim for 81% of FTP"/></FreeRide>
+        <SteadyState Duration="90" Power="0.65"/>
+        <FreeRide Duration="60"><textevent timeoffset="0" message="Free 2 of 3: aim for 81% of FTP"/></FreeRide>
+        <SteadyState Duration="90" Power="0.65"/>
+        <FreeRide Duration="60"><textevent timeoffset="0" message="Free 3 of 3: aim for 81% of FTP"/></FreeRide>
+        <Cooldown Duration="120" PowerLow="0.60" PowerHigh="0.45"/>
+    </workout>
+</workout_file>`,
+`<workout_file>
+    <author>Auuki</author>
+    <name>FTP Test 20 min</name>
+    <category>Test</category>
+    <subcategory>20 min</subcategory>
+    <description>The classic 20-minute test (Allen and Coggan). Warm up, open the legs with three fast-pedalling minutes and a 5-minute hard effort, recover, then ride 20 minutes as hard as you can hold evenly. Your FTP is about 95 % of the average power of the 20 minutes. The 5- and 20-minute efforts have no power target: you set the pace.</description>
+    <sportType>bike</sportType>
+    <tags>
+    </tags>
+    <workout>
+        <Warmup Duration="600" PowerLow="0.45" PowerHigh="0.65"/>
+        <SteadyState Duration="600" PowerLow="0.60" PowerHigh="0.70"><textevent timeoffset="0" message="Easy endurance"/></SteadyState>
+        <SteadyState Duration="60" PowerLow="0.60" PowerHigh="0.75" Cadence="100"><textevent timeoffset="0" message="Fast pedalling 1"/></SteadyState>
+        <SteadyState Duration="60" PowerLow="0.50" PowerHigh="0.60"><textevent timeoffset="0" message="Easy"/></SteadyState>
+        <SteadyState Duration="60" PowerLow="0.60" PowerHigh="0.75" Cadence="100"><textevent timeoffset="0" message="Fast pedalling 2"/></SteadyState>
+        <SteadyState Duration="60" PowerLow="0.50" PowerHigh="0.60"><textevent timeoffset="0" message="Easy"/></SteadyState>
+        <SteadyState Duration="60" PowerLow="0.60" PowerHigh="0.75" Cadence="100"><textevent timeoffset="0" message="Fast pedalling 3"/></SteadyState>
+        <SteadyState Duration="300" PowerLow="0.50" PowerHigh="0.60"><textevent timeoffset="0" message="Easy"/></SteadyState>
+        <FreeRide Duration="300"><textevent timeoffset="0" message="5 min all-out, by feel"/></FreeRide>
+        <SteadyState Duration="600" PowerLow="0.45" PowerHigh="0.55"><textevent timeoffset="0" message="Recover"/></SteadyState>
+        <FreeRide Duration="1200"><textevent timeoffset="0" message="20 min test: hardest pace you can hold evenly"/></FreeRide>
+        <Cooldown Duration="600" PowerLow="0.55" PowerHigh="0.40"/>
+    </workout>
+</workout_file>`,
+`<workout_file>
+    <author>Auuki</author>
     <name>Ramp Test</name>
     <category>Test</category>
     <subcategory>Power Ramp</subcategory>

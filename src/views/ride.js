@@ -7,9 +7,14 @@ import {
     workoutDuration, workoutPosition, profileBlocks, smooth, stepLabel, intervalTarget,
 } from '../models/profile.js';
 import { availableFields } from '../models/fields.js';
+import {
+    secondaryStatus, secondaryPosition, worseTarget, statusText, secondaryCue,
+    rangeLabel, cadenceRange,
+} from '../models/targets.js';
 import { rideLayout, stripQuery } from '../models/layout.js';
 import { trainerLocked } from '../models/sensors.js';
 import { windowLabel } from '../models/power-window.js';
+import { handoverText } from '../models/handover.js';
 
 //
 // The ride screen keeps the same section order in one, two, or four columns.
@@ -108,27 +113,19 @@ class IntervalBlock extends RideView {
 customElements.define('interval-block', IntervalBlock);
 
 
-const statusText = {
-    'in':        '● IN RANGE · hold it',
-    'near-low':  '▼ SLIGHTLY LOW · push',
-    'near-high': '▲ SLIGHTLY HIGH · ease off',
-    'out-low':   '▼ TOO LOW · push',
-    'out-high':  '▲ TOO HIGH · ease off',
-};
-
-function statusKey(status) {
-    if(equals(status.zone, 'in')) return 'in';
-    return `${status.zone}-${status.side}`;
-}
 
 //
 // <pacing-box>
 // status line, big power and the range gauge. The power is averaged over the
 // step's window (see models/power-window.js), shown next to the unit.
+// A step with a secondary target (cadence) gets a slim gauge in the slot under the
+// power gauge, in place of the legend. The border, tint and status line follow the
+// worse of the two targets (power on a tie); each number keeps its own colour.
 //
 class PacingBox extends RideView {
     props() {
-        return ['powerDisplay', 'powerWindow', 'powerLap', 'powerTargetRange', 'powerTolerance', 'ftp', 'watchStatus'];
+        return ['powerDisplay', 'powerWindow', 'powerLap', 'powerTargetRange', 'powerTolerance', 'ftp', 'watchStatus',
+                'cadence', 'cadenceLap', 'cadenceTargetRange', 'targetMeasurements', 'handover'];
     }
     config() {
         this.$status  = this.querySelector('.rp-pacing--status');
@@ -138,9 +135,17 @@ class PacingBox extends RideView {
         this.$high    = this.querySelector('.rp-gauge--high');
         this.$needle  = this.querySelector('.rp-gauge--needle');
         this.$avg     = this.querySelector('.rp-gauge--avg');
+        this.$second  = this.querySelector('.rp-second');
+        if(this.$second) {
+            this.$secondNumber = this.$second.querySelector('.rp-second--number');
+            this.$secondCue    = this.$second.querySelector('.rp-second--cue');
+            this.$secondNeedle = this.$second.querySelector('.rp-second--needle');
+            this.$secondAvg    = this.$second.querySelector('.rp-second--avg');
+            this.$secondRange  = this.$second.querySelector('.rp-second--range');
+        }
     }
     render() {
-        const { powerDisplay = 0, powerWindow = 10, powerLap = 0, powerTargetRange, powerTolerance = 7, ftp = 0, watchStatus } = this.data;
+        const { powerDisplay = 0, powerWindow = 10, powerTargetRange, watchStatus } = this.data;
         const power = Math.round(powerDisplay);
         const label = windowLabel(powerWindow);
 
@@ -151,17 +156,33 @@ class PacingBox extends RideView {
         if(this.$unit) this.$unit.textContent = `W · ${label}`;
 
         // neutral until the ride starts, and again after stop
-        if(!hasRange(powerTargetRange) || equals(watchStatus ?? 'stopped', 'stopped')) {
-            this.dataset.zone = 'none';
-            this.$status.textContent = '';
-            return;
-        }
+        const running = !equals(watchStatus ?? 'stopped', 'stopped');
+        const powerStatus  = running && hasRange(powerTargetRange) ?
+                             this.renderPower() : {zone: 'none', side: 'none'};
+        const hasSecond    = running && hasRange(this.data.cadenceTargetRange);
+        const secondStatus = hasSecond ? this.renderSecond() : {zone: 'none', side: 'none'};
 
+        this.toggleAttribute('data-second', hasSecond);
+        // a free step has no range: no "In range" in the legend
+        this.toggleAttribute('data-free', running && !hasRange(powerTargetRange));
+        this.dataset.powerZone = powerStatus.zone;
+
+        // power leads every step for now, cadence is the secondary target
+        const worse   = worseTarget(powerStatus, secondStatus);
+        const status  = equals(worse, 'secondary') ? secondStatus : powerStatus;
+        const measure = equals(worse, 'secondary') ? 'cadence' : 'power';
+
+        this.dataset.zone = status.zone;
+        // free steps in ERG: the lead-in cue takes the status line
+        const cue = running ? handoverText(this.data.handover?.phase, this.data.handover?.seconds) : '';
+        this.toggleAttribute('data-handover', cue !== '');
+        this.$status.textContent = cue || statusText(status, measure);
+    }
+    renderPower() {
+        const { powerDisplay = 0, powerLap = 0, powerTargetRange, powerTolerance = 7, ftp = 0 } = this.data;
         const tolerance = toleranceWatts(powerTolerance, ftp);
-        const status    = rangeStatus(power, powerTargetRange, tolerance);
+        const status    = rangeStatus(Math.round(powerDisplay), powerTargetRange, tolerance);
 
-        this.dataset.zone        = status.zone;
-        this.$status.textContent = statusText[statusKey(status)];
         this.$low.textContent    = powerTargetRange.low;
         this.$high.textContent   = powerTargetRange.high;
         // the numbers are whole watts, the markers use the exact values so they
@@ -176,6 +197,42 @@ class PacingBox extends RideView {
         } else {
             this.$avg.style.display = 'none';
         }
+        return status;
+    }
+    // the cadence row: value, ↑ / ↓ cue, gauge with needle and interval average, range.
+    // Without a live reading the range stays visible and contributes no status.
+    renderSecond() {
+        const none = {zone: 'none', side: 'none'};
+        if(!this.$second) return none;
+        const { cadence, cadenceLap = 0, cadenceTargetRange: range, targetMeasurements } = this.data;
+
+        this.$secondRange.textContent = rangeLabel(range);
+        const rpm = targetMeasurements?.cadence && Number.isFinite(cadence) ? Math.round(cadence) : undefined;
+        const status = secondaryStatus(rpm, range, 'cadence');
+
+        if(status.zone === 'none') {
+            this.$second.dataset.zone       = 'none';
+            this.$secondNumber.textContent  = '--';
+            this.$secondCue.textContent     = '';
+            this.$secondNeedle.style.display = 'none';
+            this.$secondAvg.style.display    = 'none';
+            return none;
+        }
+
+        this.$second.dataset.zone        = status.zone;
+        this.$secondNumber.textContent   = rpm;
+        this.$secondCue.textContent      = secondaryCue[status.side] ?? '';
+        this.$secondNeedle.style.display = '';
+        this.$secondNeedle.style.left    = `${secondaryPosition(cadence, range, 'cadence')}%`;
+
+        if(cadenceLap > 0) {
+            this.$secondAvg.style.display = '';
+            this.$secondAvg.style.left    = `${secondaryPosition(cadenceLap, range, 'cadence')}%`;
+            this.$secondAvg.dataset.zone  = secondaryStatus(Math.round(cadenceLap), range, 'cadence').zone;
+        } else {
+            this.$secondAvg.style.display = 'none';
+        }
+        return status;
     }
 }
 
@@ -245,6 +302,14 @@ class NextInterval extends RideView {
             this.$label.textContent    = stepLabel(next.steps?.[0]);
             this.$duration.textContent = clock(next.duration ?? 0);
             this.$target.textContent   = intervalTarget(next, ftp, intensity);
+            // the secondary target, smaller: 135–145 W · 100–110 rpm
+            const second = rangeLabel(cadenceRange(next.steps?.[0]), 'rpm');
+            if(second) {
+                const $second = document.createElement('span');
+                $second.className = 'rp-next--second';
+                $second.textContent = this.$target.textContent ? ` · ${second}` : second;
+                this.$target.appendChild($second);
+            }
         }
         this.classList.toggle('final', this.isFinalSeconds());
     }
@@ -379,7 +444,7 @@ const intensityMode = {prop: 'intensity', effect: 'intensity', unit: '%', label:
 
 class TargetStepper extends RideView {
     props() {
-        return ['mode', 'powerTarget', 'resistanceTarget', 'slopeTarget', 'intensity', 'rideKind', 'sensors'];
+        return ['mode', 'modeOverride', 'powerTarget', 'resistanceTarget', 'slopeTarget', 'intensity', 'rideKind', 'sensors'];
     }
     config() {
         this.innerHTML = `<button class="btn btn--icon stepper--dec">${icon('minus')}</button>
@@ -394,7 +459,8 @@ class TargetStepper extends RideView {
         this.$inc.addEventListener('click', () => this.step('inc'), this.signal);
     }
     current() {
-        const mode = stepperModes[this.data.mode] ?? stepperModes.erg;
+        // a free step in ERG rides in slope: the stepper sets the slope the trainer rides
+        const mode = stepperModes[this.data.modeOverride ?? this.data.mode] ?? stepperModes.erg;
         if(equals(mode, stepperModes.erg) && equals(this.data.rideKind, 'workout')) return intensityMode;
         return mode;
     }
@@ -441,7 +507,7 @@ const modeOptions = [
 
 class ModeMenu extends RideView {
     props() {
-        return ['mode', 'sensors', 'rideKind'];
+        return ['mode', 'modeOverride', 'sensors', 'rideKind'];
     }
     config() {
         this.innerHTML = `<button class="btn btn--icon mode-menu--toggle" aria-haspopup="true" aria-expanded="false">${icon('mode-erg', 'mode-menu--icon')}</button>
@@ -485,12 +551,17 @@ class ModeMenu extends RideView {
         else if(refocus) this.$toggle.focus();
     }
     render() {
-        const current = modeOptions.find(m => equals(m.mode, this.data.mode)) ?? modeOptions[0];
+        // a free step in ERG rides in slope: show the mode the trainer is in
+        const handover = exists(this.data.modeOverride) && !equals(this.data.modeOverride, this.data.mode);
+        const driven  = this.data.modeOverride ?? this.data.mode;
+        const current = modeOptions.find(m => equals(m.mode, driven)) ?? modeOptions[0];
         const locked = trainerLocked(this.data.sensors, this.data.rideKind);
         this.$icon.setAttribute('href', `#icon-mode-${current.mode}`);
         this.$toggle.disabled = locked;
+        this.toggleAttribute('data-handover', handover);
         this.$toggle.setAttribute('aria-label', locked ?
             'Connect a smart trainer to choose a mode' :
+            handover ? `Trainer mode: ${current.name} for this free step, ERG returns at the next power step. Change mode` :
             `Trainer mode: ${current.name}. Change mode`);
         for(const $item of this.$items) {
             $item.setAttribute('aria-checked', String(equals($item.dataset.param, current.mode)));
@@ -668,5 +739,4 @@ customElements.define('elapsed-time', ElapsedTime);
 
 export {
     statusText,
-    statusKey,
 };

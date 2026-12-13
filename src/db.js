@@ -5,9 +5,12 @@ import { idb } from './storage/idb.js';
 import { ControlMode, } from './ble/enums.js';
 import { TimerStatus, } from './activity/enums.js';
 import { rangeStatus, hasRange, TimeInRange, } from './models/range.js';
-import { sensors, emptyStatus, resolveSources, } from './models/sensors.js';
+import { sensors, emptyStatus, resolveSources, sensorBySource, isConnected, } from './models/sensors.js';
+import { isSecondaryMeasurement } from './models/targets.js';
 
 const timeInRange = TimeInRange();
+const targetMeasurementTimeout = 5000;
+const targetMeasurementTimers = {};
 
 // import { trainerMock } from './simulation-scripts.js';
 
@@ -61,6 +64,13 @@ let db = {
     slopeTarget: models.slopeTarget.default,
     cadenceTarget: models.cadenceTarget.default,
     powerTargetRange: {low: 0, high: 0},
+    // the step's secondary target, see models/targets.js
+    cadenceTargetRange: {low: 0, high: 0},
+    targetMeasurements: {}, // live cadence and HR, keyed by metric with the source that sent it
+    // free steps in ERG (models/handover.js): the mode the trainer is driven in, when it is
+    // not the rider's choice, and the lead-in cue
+    modeOverride: null,
+    handover: {phase: 'none', seconds: 0},
     intensity: 100, // workout intensity in %, scales every workout power target (watch.js)
     powerTolerance: models.powerTolerance.default,
     timeInRange: 0,
@@ -132,8 +142,36 @@ let db = {
 xf.create(db);
 
 // Data Screen
+function setTargetMeasurement(db, metric, source) {
+    if(db.targetMeasurements[metric] === source) return;
+    db.targetMeasurements = {...db.targetMeasurements, [metric]: source};
+}
+
+function recordTargetMeasurement(db, metric, value) {
+    const source = db.sources[metric];
+    clearTimeout(targetMeasurementTimers[metric]);
+    // Disconnect resets a metric to zero. A reported zero cadence is a real sample.
+    if(!isConnected(db.sensors, sensorBySource(source)?.id) || !isSecondaryMeasurement(value, metric)) {
+        setTargetMeasurement(db, metric, undefined);
+        return;
+    }
+    setTargetMeasurement(db, metric, source);
+    targetMeasurementTimers[metric] = setTimeout(() => setTargetMeasurement(db, metric, undefined),
+                                                  targetMeasurementTimeout);
+}
+
+function clearUnavailableTargetMeasurements(db) {
+    for(const [metric, source] of Object.entries(db.targetMeasurements)) {
+        if(!source) continue;
+        if(source === db.sources[metric] && isConnected(db.sensors, sensorBySource(source)?.id)) continue;
+        clearTimeout(targetMeasurementTimers[metric]);
+        setTargetMeasurement(db, metric, undefined);
+    }
+}
+
 xf.reg(models.heartRate.prop, (heartRate, db) => {
     db.heartRate = heartRate;
+    recordTargetMeasurement(db, 'heartRate', heartRate);
     db.heartRateLap = models.heartRateLap.setState(heartRate);
     db.heartRateAvg = models.heartRateAvg.setState(heartRate);
     db.heartRateLapCount = models.heartRateLap.count;
@@ -154,6 +192,7 @@ xf.reg(models.power.prop, (power, db) => {
 
 xf.reg(models.cadence.prop, (cadence, db) => {
     db.cadence = cadence;
+    recordTargetMeasurement(db, 'cadence', cadence);
     db.cadenceLap = models.cadenceLap.setState(cadence);
     db.cadenceAvg = models.cadenceAvg.setState(cadence);
     db.cadenceLapCount = models.cadenceLap.count;
@@ -186,6 +225,7 @@ xf.reg('ble:openBikeControl:buttonState', (messages, db) => {
 
 xf.reg(models.sources.prop, (sources, db) => {
     db.sources = models.sources.set(db.sources, sources);
+    clearUnavailableTargetMeasurements(db);
     models.sources.backup(db.sources);
     console.log(db.sources);
 });
@@ -226,11 +266,18 @@ xf.reg('watch:lap', (_, db) => {
 xf.reg('watch:stopped', (_, db) => {
     db.timeInRange = timeInRange.reset();
     db.powerTargetRange = {low: 0, high: 0};
+    db.cadenceTargetRange = {low: 0, high: 0};
+});
+xf.reg('handover:mode', (mode, db) => { db.modeOverride = mode ?? null; });
+xf.reg('handover:cue', (cue, db) => {
+    if(db.handover?.phase === cue.phase && db.handover?.seconds === cue.seconds) return;
+    db.handover = cue;
 });
 xf.reg('ui:auto-finish-set', (value, db) => { db.autoFinish = Boolean(value); });
 
 xf.reg('workout:done', (_, db) => {
     db.powerTargetRange = {low: 0, high: 0};
+    db.cadenceTargetRange = {low: 0, high: 0};
 });
 
 xf.reg('powerInZone', (powerInZone, db) => {
@@ -276,9 +323,11 @@ function setSensor(db, id, changes) {
 function useBestSources(db, pick = db.sources.pick ?? {}) {
     const best = resolveSources(db.sensors, pick);
     const changed = Object.entries(best).some(([metric, source]) => db.sources[metric] !== source);
-    if(!changed && pick === db.sources.pick) return;
-    db.sources = models.sources.set(db.sources, {...best, pick});
-    models.sources.backup(db.sources);
+    if(changed || pick !== db.sources.pick) {
+        db.sources = models.sources.set(db.sources, {...best, pick});
+        models.sources.backup(db.sources);
+    }
+    clearUnavailableTargetMeasurements(db);
 }
 // 'power=trainer' pins the trainer while it is connected, 'power=auto' follows the priority
 xf.reg('sources:pick', (value, db) => {
@@ -376,6 +425,9 @@ xf.reg('ui:power-tolerance-set', (tolerance, db) => {
 });
 xf.reg('ui:power-target-range-set', (range, db) => {
     db.powerTargetRange = {low: range?.low ?? 0, high: range?.high ?? 0};
+});
+xf.reg('ui:cadence-target-range-set', (range, db) => {
+    db.cadenceTargetRange = {low: range?.low ?? 0, high: range?.high ?? 0};
 });
 xf.reg('ui:weight-set', (weight, db) => {
     db.weight = models.weight.set(weight);

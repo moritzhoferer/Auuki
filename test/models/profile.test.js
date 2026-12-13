@@ -1,6 +1,6 @@
 import {
     workoutDuration, workoutPosition, stepIntensity, profileBlocks, smooth, stepLabel, intervalTarget,
-    intervalPercent, intervalRows,
+    intervalPercent, intervalRows, intervalColumns,
 } from '../../src/models/profile.js';
 
 const ftp = 295;
@@ -83,9 +83,54 @@ describe('interval table', () => {
         const rows = intervalRows(workout, ftp);
         expect(rows.length).toBe(4);
         expect(rows[0]).toEqual({index: 0, start: 0, duration: 1800,
-            target: '140–190 W', percent: '47–64 %', label: 'Press lap'});
+            values: {power: '140–190 W'}, label: 'Press lap'});
         expect(rows[2].start).toBe(3300);
-        expect(rows[3].target).toBe('2.0 %');
+        expect(rows[3].values).toEqual({slope: '2.0 %'});
         expect(intervalRows(undefined)).toEqual([]);
+    });
+});
+
+describe('interval rows with a cadence target', () => {
+    test('the cadence range is the row\'s second target', () => {
+        const rows = intervalRows({intervals: [
+            {duration: 60, steps: [{duration: 60, power: 0.65, powerLow: 0.6, powerHigh: 0.7, cadenceLow: 100, cadenceHigh: 110}]},
+            {duration: 60, steps: [{duration: 60, power: 0.72, cadence: 95}]},
+            {duration: 60, steps: [{duration: 60, power: 0.5}]},
+        ]}, 200);
+        expect(rows.map(r => r.values.cadence)).toEqual(['100–110 rpm', '92–98 rpm', undefined]);
+    });
+});
+
+describe('interval columns', () => {
+    const keys = (workout) => intervalColumns(workout, 200).map(c => c.key);
+
+    test('named after the measure, no % FTP', () => {
+        expect(intervalColumns(workout, ftp).map(c => c.title)).toEqual(['Power', 'Slope']);
+    });
+
+    test('a cadence target comes after power', () => {
+        expect(keys({intervals: [
+            {duration: 60, steps: [{duration: 60, power: 0.5}]},
+            {duration: 60, steps: [{duration: 60, power: 0.6, cadenceLow: 100, cadenceHigh: 110}]},
+        ]})).toEqual(['power', 'cadence']);
+    });
+
+    test('heart rate primary, power second: Heart rate first, then Power', () => {
+        expect(keys({intervals: [
+            {duration: 600, steps: [{duration: 600, primary: 'heartRate', heartRateLow: 130, heartRateHigh: 145, power: 0.7}]},
+            {duration: 300, steps: [{duration: 300, primary: 'heartRate', heartRateLow: 120, heartRateHigh: 130}]},
+        ]})).toEqual(['heartRate', 'power']);
+    });
+
+    test('a measure that leads any step comes before the secondary ones', () => {
+        expect(keys({intervals: [
+            {duration: 60, steps: [{duration: 60, power: 0.6, cadenceLow: 100, cadenceHigh: 110}]},
+            {duration: 60, steps: [{duration: 60, cadenceLow: 60, cadenceHigh: 70}]},       // cadence only
+            {duration: 60, steps: [{duration: 60, heartRateLow: 120, heartRateHigh: 130}]}, // HR only
+        ]})).toEqual(['power', 'cadence', 'heartRate']);
+    });
+
+    test('no targets, no columns', () => {
+        expect(keys({intervals: [{duration: 60, steps: [{duration: 60}]}]})).toEqual([]);
     });
 });

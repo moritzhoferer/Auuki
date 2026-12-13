@@ -1,5 +1,6 @@
 import { exists, empty } from '../functions.js';
 import { stepRange, scaleRange } from './range.js';
+import { targetTexts, targetColumns } from './targets.js';
 
 //
 // Helpers for the ride panel: workout geometry, position and labels.
@@ -115,24 +116,30 @@ function intervalPercent(interval = {}, ftp = 0) {
     return low === high ? `${low} %` : `${low}–${high} %`;
 }
 
-// Workout, Int -> [{index, start, duration, target, percent, label}]
-// one row per interval for the ready check's interval table
+// Workout, Int -> [{index, start, duration, values: {power, heartRate, slope, cadence}, label}]
+// one row per interval for the ready check's interval table, values by measure (see models/targets.js)
 function intervalRows(workout, ftp = 0) {
     let start = 0;
 
     return intervalsOf(workout).map((interval, index) => {
         const duration = interval.duration ?? 0;
+        const step = interval?.steps?.[0] ?? {};
         const row = {
             index,
             start,
             duration,
-            target:  intervalTarget(interval, ftp),
-            percent: intervalPercent(interval, ftp),
-            label:   stepLabel(interval?.steps?.[0]),
+            values: targetTexts(step, ftp),
+            label:  stepLabel(step),
         };
         start += duration;
         return row;
     });
+}
+
+// Workout, Int -> [{key, title}]
+// the target columns of the ready check, primary measures first
+function intervalColumns(workout, ftp = 0) {
+    return targetColumns(intervalsOf(workout).map(interval => interval?.steps?.[0] ?? {}), ftp);
 }
 
 export {
@@ -145,4 +152,5 @@ export {
     intervalTarget,
     intervalPercent,
     intervalRows,
+    intervalColumns,
 };

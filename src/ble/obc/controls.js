@@ -42,6 +42,8 @@ function OpenBikeControl() {
     function controlsFor(messages = [], context = {}) {
         const list = isArray(messages) ? messages : [];
         const mode = context.mode;
+        // a free step in ERG rides in slope: up and down set the slope the trainer rides
+        const driven = {...context, mode: context.modeOverride ?? context.mode};
         const watchStatus = context.watchStatus;
         const actions = [];
         const seen = {up: false, down: false};
@@ -51,11 +53,11 @@ function OpenBikeControl() {
             if(!message || !equals(message.state, 'pressed')) continue;
 
             if(equals(message.action, 'shiftUp') || equals(message.action, 'increaseDifficulty')) {
-                pushArrow(actions, seen, 'up', context);
+                pushArrow(actions, seen, 'up', driven);
                 continue;
             }
             if(equals(message.action, 'shiftDown') || equals(message.action, 'decreaseDifficulty')) {
-                pushArrow(actions, seen, 'down', context);
+                pushArrow(actions, seen, 'down', driven);
                 continue;
             }
             if(equals(message.action, 'skipInterval') || equals(message.action, 'lap')) {

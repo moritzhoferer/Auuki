@@ -110,6 +110,8 @@ function WCPS(args = {}) {
 
     // {resistance: Int} -> Void
     function setResistanceTarget(args = {}) {
+        q.length = 0;
+        msgSeqLock = false;
         const control = service.characteristics.control;
         control.write(controlParser.loadIntensity.encode({
             intensity: (args.resistance / 100),
@@ -120,6 +122,8 @@ function WCPS(args = {}) {
 
     // {power: Int} -> Void
     function setPowerTarget(args = {}) {
+        q.length = 0;
+        msgSeqLock = false;
         const control = service.characteristics.control;
         control.write(controlParser.setERG.encode(args));
         controlMode = ControlMode.erg;

@@ -71,8 +71,12 @@ function trainerLocked() {
 }
 
 function KeyboardControls() {
+    let chosen = ControlMode.erg;
+    let override = null;
+    // a free step in ERG rides in slope: the arrows set the slope the trainer rides
     let mode = ControlMode.erg;
-    xf.sub('db:mode', x => mode = x);
+    xf.sub('db:mode', x => { chosen = x; mode = override ?? chosen; });
+    xf.sub('db:modeOverride', x => { override = x; mode = override ?? chosen; });
 
     // Modes Inc/Dec
     xf.sub('key:up', e => {

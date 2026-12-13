@@ -1,4 +1,4 @@
-import { equals, exists, isArray, xf, print, } from '../functions.js';
+import { equals, exists, isArray, xf, wait, } from '../functions.js';
 import { models } from '../models/models.js';
 import Connectable from './connectable.js';
 import { webBle } from './web-ble.js';
@@ -23,6 +23,13 @@ function ReactiveConnectable(args = {}) {
 
     // state
     let mode = ControlMode.erg;
+    let override = null;
+    let slopeCommand = 0;
+    let slopeTarget = 0;
+    let powerTarget = 0;
+    let resistanceTarget = 0;
+    let workoutStatus;
+    let watchStatus;
     // what a speed/cadence (CSC) device turned out to send: 'cadence', 'speed'
     let measures = [];
 
@@ -43,11 +50,20 @@ function ReactiveConnectable(args = {}) {
     }
 
     function onConnected() {
-        xf.dispatch(`${getIdentifier()}:connected`);
+        xf.dispatch(`${getIdentifier()}:connected`, connectable.getId());
         xf.dispatch(`${getIdentifier()}:name`, connectable.getName());
+        if(!equals(deviceType, Device.controllable)) return;
+        // The trainer may have reset its control mode while disconnected.
+        if(override === ControlMode.sim) onSlopeTarget(slopeTarget);
+        else if(workoutStatus === 'started' && watchStatus === 'started') {
+            if(mode === ControlMode.erg) onPowerTarget(powerTarget);
+            if(mode === ControlMode.resistance) onResistanceTarget(resistanceTarget);
+            if(mode === ControlMode.sim) onSlopeTarget(slopeTarget);
+        }
     }
 
     function onDisconnect() {
+        slopeCommand++;
         measures = [];
         xf.dispatch(`${getIdentifier()}:disconnected`);
         xf.dispatch(`${getIdentifier()}:name`, '--');
@@ -106,8 +122,10 @@ function ReactiveConnectable(args = {}) {
             xf.dispatch(`cadence`, data.cadence);
         }
 
-        if('speed' in data && models.sources.isSource('speed', identifier)) {
-            xf.dispatch(`speed`, models.speed.kmhToMps(data.speed));
+        if('speed' in data) {
+            const speed = models.speed.kmhToMps(data.speed);
+            if(equals(deviceType, Device.controllable)) xf.dispatch(`${identifier}:speed`, speed);
+            if(models.sources.isSource('speed', identifier)) xf.dispatch('speed', speed);
         }
 
         if('heartRate' in data && models.sources.isSource('heartRate', identifier)) {
@@ -158,28 +176,49 @@ function ReactiveConnectable(args = {}) {
         mode = x;
     }
 
+    // free steps in ERG: the trainer rides in slope without changing the rider's mode
+    function onModeOverride(x) {
+        override = x;
+        slopeCommand++;
+    }
+
+    function drivenMode() {
+        return override ?? mode;
+    }
+
     function onUserWeight(x) {
         if(!connectable.isConnected()) return;
     }
 
-    function onPowerTarget(powerTarget) {
+    function onPowerTarget(value) {
+        powerTarget = value;
         if(!connectable.isConnected() ||
-           !equals(mode, ControlMode.erg)) return;
+           !equals(drivenMode(), ControlMode.erg)) return;
         connectable.services.trainer.setPowerTarget({power: powerTarget});
     }
 
-    function onResistanceTarget(resistanceTarget) {
+    function onResistanceTarget(value) {
+        resistanceTarget = value;
         if(!connectable.isConnected() ||
-           !equals(mode, ControlMode.resistance)) return;
+           !equals(drivenMode(), ControlMode.resistance)) return;
         connectable.services.trainer.setResistanceTarget({
             resistance: resistanceTarget,
         });
     }
 
-    function onSlopeTarget(slopeTarget) {
-        if(!connectable.isConnected() ||
-           !equals(mode, ControlMode.sim)) return;
-        connectable.services.trainer.setSimulation({grade: slopeTarget});
+    async function onSlopeTarget(value) {
+        slopeTarget = value;
+        const command = ++slopeCommand;
+        // A trainer may still be handling its last command. Retry handover grades
+        // only while this grade is current, so an ERG step cannot get a late slope.
+        const attempts = override === ControlMode.sim ? 8 : 1;
+        for(let i = 0; i < attempts; i++) {
+            const trainer = connectable.services.trainer;
+            if(command !== slopeCommand || !connectable.isConnected() ||
+               !trainer || !equals(drivenMode(), ControlMode.sim)) return;
+            if(await trainer.setSimulation({grade: value}) !== false) return;
+            if(i + 1 < attempts) await wait(250);
+        }
     }
 
     function onTrainerReset() {
@@ -196,6 +235,9 @@ function ReactiveConnectable(args = {}) {
 
         if(equals(deviceType, Device.controllable)) {
             xf.sub('db:mode',             onMode, signal);
+            xf.sub('db:modeOverride',     onModeOverride, signal);
+            xf.sub('db:workoutStatus',    x => { workoutStatus = x; }, signal);
+            xf.sub('db:watchStatus',      x => { watchStatus = x; }, signal);
             xf.sub('db:weight',           onUserWeight, signal);
             xf.sub('db:powerTarget',      onPowerTarget, signal);
             xf.sub('db:resistanceTarget', onResistanceTarget, signal);
@@ -205,6 +247,7 @@ function ReactiveConnectable(args = {}) {
     }
 
     function stop() {
+        slopeCommand++;
         abortController.abort();
     }
 

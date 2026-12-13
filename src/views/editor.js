@@ -53,25 +53,6 @@ function Power(args = {}) {
     });
 }
 
-function Slope(args = {}) {
-    function encode(num) {
-        let value = parseFloat(num);
-        if(!exists(value) || isNaN(value)) {
-            return '-';
-        }
-        return `${toFixed(value, 1)}%`;
-    }
-    function decode(str) {
-        let value = parseFloat(toNumericString(str));
-        if(isNaN(value)) return undefined;
-        return value;
-    }
-    return Object.freeze({
-        encode,
-        decode
-    });
-}
-
 function Cadence(args = {}) {
     function encode(num) {
         let value = parseInt(num);
@@ -94,7 +75,6 @@ const fields = {
     duration: Duration(),
     power: Power(),
     ramp: Power({defaults: {encode: '-', decode: undefined}}),
-    slope: Slope(),
     cadence: Cadence(),
 };
 
@@ -106,7 +86,6 @@ function Row(args = {}) {
         duration: 60 * 10,
         power: 0.0,
         ramp: undefined,
-        slope: undefined,
         cadence: undefined,
         powerZone: undefined,
         rampZone: undefined,
@@ -139,11 +118,6 @@ function Row(args = {}) {
         };
     }
 
-    function setSlope(value) {
-        const slope = fields.slope.decode(value);
-        state.slope = slope;
-    }
-
     function setCadence(value) {
         const cadence = fields.cadence.decode(value);
         state.cadence = cadence;
@@ -167,10 +141,6 @@ function Row(args = {}) {
 
     function getRamp() {
         return state.ramp;
-    }
-
-    function getSlope() {
-        return state.slope;
     }
 
     function getCadence() {
@@ -217,7 +187,6 @@ function Row(args = {}) {
 
         for(let i = 0; i < stepsCount; i++) {
             const step = {duration: (i === stepsCount - 1) ? lastStep : timeStep, power};
-            if(exists(row.slope)) step.slope = row.slope;
             if(exists(row.cadence)) step.cadence = row.cadence;
             steps.push(step);
             power = (power + powerStep);
@@ -233,7 +202,6 @@ function Row(args = {}) {
             duration: row.duration,
         };
         if(exists(row.power)) step.power = row.power;
-        if(exists(row.slope)) step.slope = row.slope;
         if(exists(row.cadence)) step.cadence = row.cadence;
         return step;
     }
@@ -242,14 +210,12 @@ function Row(args = {}) {
         setDuration,
         setPower,
         setRamp,
-        setSlope,
         setCadence,
         getId,
         getSelect,
         getDuration,
         getPower,
         getRamp,
-        getSlope,
         getCadence,
         set,
         get,
@@ -376,7 +342,6 @@ function RowView(args = {}) {
         duration: '.duration',
         power: '.power',
         ramp: '.ramp',
-        slope: '.slope',
         cadence: '.cadence',
     };
 
@@ -388,7 +353,6 @@ function RowView(args = {}) {
     let $duration;
     let $power;
     let $ramp;
-    let $slope;
     let $cadence;
 
     let abortController;
@@ -403,7 +367,6 @@ function RowView(args = {}) {
         $duration = $root.querySelector(selectors.duration);
         $power = $root.querySelector(selectors.power);
         $ramp = $root.querySelector(selectors.ramp);
-        $slope = $root.querySelector(selectors.slope);
         $cadence = $root.querySelector(selectors.cadence);
 
         abortController = new AbortController();
@@ -413,7 +376,6 @@ function RowView(args = {}) {
         $duration.addEventListener(`input`, onDuration.bind(this), signal);
         $power.addEventListener(`input`, onPower.bind(this), signal);
         $ramp.addEventListener(`input`, onRamp.bind(this), signal);
-        $slope.addEventListener(`input`, onSlope.bind(this), signal);
         $cadence.addEventListener(`input`, onCadence.bind(this), signal);
 
         renderPowerZone();
@@ -461,9 +423,6 @@ function RowView(args = {}) {
         model.setRamp(e.target.value);
         renderRampZone();
     }
-    function onSlope(e) {
-        model.setSlope(e.target.value);
-    }
     function onCadence(e) {
         model.setCadence(e.target.value);
     }
@@ -489,7 +448,6 @@ function RowView(args = {}) {
             <input class="editor--td duration" type="text" aria-label="Duration" value="${data.duration}" />
             <input class="editor--td power zone" type="text" aria-label="Power, % of FTP" value="${data.power}" />
             <input class="editor--td ramp zone" type="text" aria-label="Ramp to, % of FTP" value="${data.ramp}" />
-            <input class="editor--td slope" type="text" aria-label="Slope, %" value="${data.slope}" />
             <input class="editor--td cadence" type="text" aria-label="Cadence, rpm" value="${data.cadence}" />
         </div>`;
     }
