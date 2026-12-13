@@ -174,6 +174,15 @@ describe('handover', () => {
         expect(restoreOffset()).toBeLessThan(0);
     });
 
+    test('the rider sets the slope in the lead-in: no correction over it', () => {
+        xf.dispatch('handover:step', {step: {duration: 300, power: 0.8}, next: {duration: 1200, power: 0}});
+        ride(10, 8);
+        xf.dispatch('ui:slope-target-inc');
+        const count = slopes.length;
+        ride(7, 1, 260);
+        expect(slopes.length).toBe(count);
+    });
+
     test('back to ERG at the next power step', () => {
         xf.dispatch('handover:step', {step: {duration: 300, power: 0.8}, next: {duration: 60, power: 0}});
         ride(10, 1);

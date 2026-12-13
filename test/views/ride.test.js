@@ -299,6 +299,20 @@ describe('<target-stepper>', () => {
         expect(events).toEqual(['ui:power-target-inc', 'ui:slope-target-inc']);
     });
 
+    test('a free step in ERG rides in slope: the stepper sets the slope, then intensity again', async () => {
+        setDb({mode: 'erg', modeOverride: 'sim', rideKind: 'workout', intensity: 100, slopeTarget: -1.2,
+               sensors: {trainer: {status: 'on'}}}); await frame();
+        expect($('.stepper--label').textContent).toBe('Slope');
+        expect($('.stepper--number').textContent).toBe('-1.2');
+        expect($('.stepper--unit').textContent).toBe('%');
+        $('.stepper--inc').click();
+
+        setDb({modeOverride: null}); await frame();
+        expect($('.stepper--label').textContent).toBe('Intensity');
+        $('.stepper--inc').click();
+        expect(events).toEqual(['ui:slope-target-inc', 'ui:intensity-inc']);
+    });
+
     test('a free ride ignores a step immediately after trainer disconnect', async () => {
         setDb({mode: 'erg', rideKind: 'free', sensors: {trainer: {status: 'on'}}}); await frame();
         setDb({sensors: {trainer: {status: 'off'}}});
@@ -361,6 +375,18 @@ describe('<mode-menu>', () => {
         expect($('.mode-menu--toggle').getAttribute('aria-expanded')).toBe('true');
         const checked = [...document.querySelectorAll('.mode-menu--item')].map(i => i.getAttribute('aria-checked'));
         expect(checked).toEqual(['false', 'false', 'true']);
+    });
+
+    test('a free step in ERG: shows slope, and that ERG returns', async () => {
+        setDb({mode: 'erg', modeOverride: 'sim', rideKind: 'workout', sensors: {trainer: {status: 'on'}}}); await frame();
+        expect($('.mode-menu--toggle .mode-menu--icon use').getAttribute('href')).toBe('#icon-mode-sim');
+        expect($('.mode-menu--toggle').getAttribute('aria-label'))
+            .toBe('Trainer mode: Slope for this free step, ERG returns at the next power step. Change mode');
+        expect($('mode-menu').hasAttribute('data-handover')).toBe(true);
+
+        setDb({modeOverride: null}); await frame();
+        expect($('.mode-menu--toggle .mode-menu--icon use').getAttribute('href')).toBe('#icon-mode-erg');
+        expect($('mode-menu').hasAttribute('data-handover')).toBe(false);
     });
 
     test('shows the icon of the current mode on the button and each mode in the menu', async () => {

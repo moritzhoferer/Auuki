@@ -35,6 +35,9 @@ class Handover {
         xf.sub('db:power1s',     watts => { this.power  = watts; });
         xf.sub('db:powerTarget', watts => { this.powerTarget = watts; });
         xf.sub('db:stepTime',    time  => this.onTick(time));
+        // the rider set the slope during the lead-in: theirs, no correction over it
+        xf.sub('ui:slope-target-inc', () => { if(this.switched) this.corrected = true; });
+        xf.sub('ui:slope-target-dec', () => { if(this.switched) this.corrected = true; });
         xf.sub('handover:step',  ({step, next}) => this.onStep(step, next));
         xf.sub('watch:stopped',  () => this.end());
         xf.sub('workout:stopped', () => this.end());

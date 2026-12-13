@@ -17,6 +17,13 @@ function eventsFor(messages, context) {
 }
 
 describe('controlsFor arrows', () => {
+    test('a free step in ERG rides in slope: the arrows set the slope, not the intensity', () => {
+        const context = {rideKind: 'workout', mode: 'erg', modeOverride: 'sim', sensors: trainerOn};
+        expect(eventsFor([pressed('shiftUp')], context)).toEqual(['ui:slope-target-inc']);
+        expect(eventsFor([pressed('shiftDown')], context)).toEqual(['ui:slope-target-dec']);
+        expect(eventsFor([pressed('shiftUp')], {...context, modeOverride: null})).toEqual(['ui:intensity-inc']);
+    });
+
     test.each([
         ['erg', 'ui:power-target-inc', 'ui:power-target-dec'],
         ['resistance', 'ui:resistance-target-inc', 'ui:resistance-target-dec'],

@@ -453,7 +453,7 @@ const intensityMode = {prop: 'intensity', effect: 'intensity', unit: '%', label:
 
 class TargetStepper extends RideView {
     props() {
-        return ['mode', 'powerTarget', 'resistanceTarget', 'slopeTarget', 'intensity', 'rideKind', 'sensors'];
+        return ['mode', 'modeOverride', 'powerTarget', 'resistanceTarget', 'slopeTarget', 'intensity', 'rideKind', 'sensors'];
     }
     config() {
         this.innerHTML = `<button class="btn btn--icon stepper--dec">${icon('minus')}</button>
@@ -468,7 +468,8 @@ class TargetStepper extends RideView {
         this.$inc.addEventListener('click', () => this.step('inc'), this.signal);
     }
     current() {
-        const mode = stepperModes[this.data.mode] ?? stepperModes.erg;
+        // a free step in ERG rides in slope: the stepper sets the slope the trainer rides
+        const mode = stepperModes[this.data.modeOverride ?? this.data.mode] ?? stepperModes.erg;
         if(equals(mode, stepperModes.erg) && equals(this.data.rideKind, 'workout')) return intensityMode;
         return mode;
     }
@@ -515,7 +516,7 @@ const modeOptions = [
 
 class ModeMenu extends RideView {
     props() {
-        return ['mode', 'sensors', 'rideKind'];
+        return ['mode', 'modeOverride', 'sensors', 'rideKind'];
     }
     config() {
         this.innerHTML = `<button class="btn btn--icon mode-menu--toggle" aria-haspopup="true" aria-expanded="false">${icon('mode-erg', 'mode-menu--icon')}</button>
@@ -559,12 +560,17 @@ class ModeMenu extends RideView {
         else if(refocus) this.$toggle.focus();
     }
     render() {
-        const current = modeOptions.find(m => equals(m.mode, this.data.mode)) ?? modeOptions[0];
+        // a free step in ERG rides in slope: show the mode the trainer is in
+        const handover = exists(this.data.modeOverride) && !equals(this.data.modeOverride, this.data.mode);
+        const driven  = this.data.modeOverride ?? this.data.mode;
+        const current = modeOptions.find(m => equals(m.mode, driven)) ?? modeOptions[0];
         const locked = trainerLocked(this.data.sensors, this.data.rideKind);
         this.$icon.setAttribute('href', `#icon-mode-${current.mode}`);
         this.$toggle.disabled = locked;
+        this.toggleAttribute('data-handover', handover);
         this.$toggle.setAttribute('aria-label', locked ?
             'Connect a smart trainer to choose a mode' :
+            handover ? `Trainer mode: ${current.name} for this free step, ERG returns at the next power step. Change mode` :
             `Trainer mode: ${current.name}. Change mode`);
         for(const $item of this.$items) {
             $item.setAttribute('aria-checked', String(equals($item.dataset.param, current.mode)));
