@@ -68,6 +68,18 @@ function autoStartWatts(workout, ftp = 0, intensity = 100) {
     return low > 0 ? low : autoStartDefault;
 }
 
+// ERG target a free ride starts with: 35 % of FTP, rounded to 10 W
+// (the step of the power target buttons). Every rider has an FTP, set by hand
+// or loaded from a connected app; 200 W, the default, stands in for a missing one.
+const freeRideShare = 0.35;
+const freeRideFallbackFtp = 200;
+
+// Int -> Int
+function freeRideWatts(ftp) {
+    const base = ftp > 0 ? ftp : freeRideFallbackFtp;
+    return Math.max(10, Math.round(base * freeRideShare / 10) * 10);
+}
+
 function hasRange(range = {}) {
     return range.high > 0;
 }
@@ -153,6 +165,7 @@ export {
     stepRange,
     autoStartWatts,
     autoStartDefault,
+    freeRideWatts,
     hasRange,
     toleranceWatts,
     rangeStatus,

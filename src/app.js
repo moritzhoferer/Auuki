@@ -5,6 +5,7 @@ import { server, errorText } from './models/server.js';
 import { rides } from './models/rides.js';
 import { todaysPlan as planForToday } from './models/plan.js';
 import { uuid } from './storage/uuid.js';
+import { freeRideWatts } from './models/range.js';
 
 //
 // App flows: who's riding, setup, accounts, choosing a ride, finishing it.
@@ -362,6 +363,8 @@ function chooseWorkout(workout) {
 xf.sub('ui:ride:free', () => {
     if(hasRide() || !db.rider) return;
     db.rideKind = 'free';
+    // ERG starts at an easy target instead of 0 W
+    xf.dispatch('ui:power-target-set', freeRideWatts(db.ftp));
     xf.dispatch('ui:screen', 'ready');
 });
 
