@@ -388,7 +388,8 @@ function FreeRide(args = {}) {
                 steps.push({distance: track[i+1], slope: track[i], power});
             }
         } else {
-            steps.push({duration, slope, power});
+            // a plain free ride has no target at all: no slope either (issue #44)
+            steps.push({duration, power});
         }
 
         let interval = {};

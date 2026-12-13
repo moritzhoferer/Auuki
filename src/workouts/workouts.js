@@ -484,6 +484,30 @@ let workouts = [
 </workout_file>`,
 `<workout_file>
     <author>Auuki</author>
+    <name>FTP Test 20 min</name>
+    <category>Test</category>
+    <subcategory>20 min</subcategory>
+    <description>The classic 20-minute test (Allen and Coggan). Warm up, open the legs with three fast-pedalling minutes and a 5-minute hard effort, recover, then ride 20 minutes as hard as you can hold evenly. Your FTP is about 95 % of the average power of the 20 minutes. The 5- and 20-minute efforts have no power target: you set the pace.</description>
+    <sportType>bike</sportType>
+    <tags>
+    </tags>
+    <workout>
+        <Warmup Duration="600" PowerLow="0.45" PowerHigh="0.65"/>
+        <SteadyState Duration="600" PowerLow="0.60" PowerHigh="0.70"><textevent timeoffset="0" message="Easy endurance"/></SteadyState>
+        <SteadyState Duration="60" PowerLow="0.60" PowerHigh="0.75" Cadence="100"><textevent timeoffset="0" message="Fast pedalling 1"/></SteadyState>
+        <SteadyState Duration="60" PowerLow="0.50" PowerHigh="0.60"><textevent timeoffset="0" message="Easy"/></SteadyState>
+        <SteadyState Duration="60" PowerLow="0.60" PowerHigh="0.75" Cadence="100"><textevent timeoffset="0" message="Fast pedalling 2"/></SteadyState>
+        <SteadyState Duration="60" PowerLow="0.50" PowerHigh="0.60"><textevent timeoffset="0" message="Easy"/></SteadyState>
+        <SteadyState Duration="60" PowerLow="0.60" PowerHigh="0.75" Cadence="100"><textevent timeoffset="0" message="Fast pedalling 3"/></SteadyState>
+        <SteadyState Duration="300" PowerLow="0.50" PowerHigh="0.60"><textevent timeoffset="0" message="Easy"/></SteadyState>
+        <FreeRide Duration="300"><textevent timeoffset="0" message="5 min all-out, by feel"/></FreeRide>
+        <SteadyState Duration="600" PowerLow="0.45" PowerHigh="0.55"><textevent timeoffset="0" message="Recover"/></SteadyState>
+        <FreeRide Duration="1200"><textevent timeoffset="0" message="20 min test: hardest pace you can hold evenly"/></FreeRide>
+        <Cooldown Duration="600" PowerLow="0.55" PowerHigh="0.40"/>
+    </workout>
+</workout_file>`,
+`<workout_file>
+    <author>Auuki</author>
     <name>Ramp Test</name>
     <category>Test</category>
     <subcategory>Power Ramp</subcategory>

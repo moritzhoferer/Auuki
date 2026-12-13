@@ -40,3 +40,18 @@ describe('Cadence Drills in the collection', () => {
         expect(workout.intervals.reduce((acc, i) => acc + i.duration, 0)).toBe(2520);
     });
 });
+
+describe('FTP Test 20 min in the collection', () => {
+    test('free test blocks have no power target, the rest has', () => {
+        const { workouts: files } = require('../../src/workouts/workouts.js');
+        const { zwo: parser } = require('../../src/workouts/zwo.js');
+        const { targetTexts, primaryMeasure } = require('../../src/models/targets.js');
+        const workout = parser.readToInterval(files.find(w => w.includes('<name>FTP Test 20 min</name>')));
+        const lead = workout.intervals.map(i => primaryMeasure(i.steps[0], targetTexts(i.steps[0], 250)));
+        const free = workout.intervals.filter((_, i) => lead[i] === '');
+        expect(free.map(i => i.duration)).toEqual([300, 1200]);
+        expect(free.map(i => i.steps[0].messages[0].message)).toEqual([
+            '5 min all-out, by feel', '20 min test: hardest pace you can hold evenly']);
+        expect(workout.intervals.reduce((acc, i) => acc + i.duration, 0)).toBe(4500);
+    });
+});

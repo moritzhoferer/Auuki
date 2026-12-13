@@ -250,7 +250,7 @@ describe('Zwo', () => {
                     {duration: 10, offset: 30, message: "03 SteadyState 02 message +30 10s"},
                     {duration: 10, offset: 50, message: "03 SteadyState 03 message +50 10s"},
                 ]}]},
-                {duration: 10, steps: [{duration: 10, power: 0, slope: 0, messages: [
+                {duration: 10, steps: [{duration: 10, power: 0, messages: [
                     {duration: 10, offset: 0, message: "04 FreeRide 01 message +00 10s"},
                 ]}]},
                 {duration: 10, steps: [{duration: 10, power: 1.21, messages: [
