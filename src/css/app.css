@@ -532,7 +532,7 @@ ready-check { display: flex; flex-direction: column; gap: var(--gap); align-item
 /* sensors */
 sensor-list { display: flex; flex-direction: column; gap: var(--gap); }
 .sensor-rows { display: flex; flex-direction: column; }
-.sensor-row, .sensor-ant {
+.sensor-row {
     display: flex; align-items: center; gap: 12px;
     padding: 6px 0;
     border-bottom: 1px solid var(--border);
@@ -543,22 +543,22 @@ sensor-list { display: flex; flex-direction: column; gap: var(--gap); }
 .sensor-row--icon { width: 26px; height: 26px; color: var(--off); }
 .sensor-row[data-status="on"] .sensor-row--icon { color: var(--in); }
 .sensor-row[data-status="connecting"] .sensor-row--icon { color: var(--near); animation: pulse 1.2s infinite; }
-.sensor-row--text, .sensor-ant > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sensor-row--text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .sensor-row--label { font-weight: 500; }
 .sensor-row--status { color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
 .sensor-row--actions { display: flex; gap: 2px; }
 /* tonal buttons: clearly buttons, quieter than seven outlined boxes */
-.sensor-row--actions .btn, .sensor-ant .btn {
+.sensor-row--actions .btn {
     padding: 0 14px;
     border-color: transparent;
     background: color-mix(in srgb, var(--text) 18%, transparent);
     color: var(--text); font-weight: 600;
 }
-.sensor-row--actions .btn:hover, .sensor-ant .btn:hover { background: color-mix(in srgb, var(--text) 26%, transparent); }
+.sensor-row--actions .btn:hover { background: color-mix(in srgb, var(--text) 26%, transparent); }
 /* connected: an outline, so it stays apart from the tonal Connect without a colour */
-.sensor-row--actions .btn--ghost, .sensor-ant .btn--ghost { background: transparent; border-color: var(--border); color: var(--text); }
-.sensor-row--actions .btn--ghost:hover, .sensor-ant .btn--ghost:hover { background: var(--surface-2); }
-.sensor-row--actions .btn--ghost:hover, .sensor-ant .btn--ghost:hover { background: var(--border); }
+.sensor-row--actions .btn--ghost { background: transparent; border-color: var(--border); color: var(--text); }
+.sensor-row--actions .btn--ghost:hover { background: var(--surface-2); }
+.sensor-row--actions .btn--ghost:hover { background: var(--border); }
 /* Di2: legend of what each press does, on its own line under the row */
 .sensor-row--wrap { flex-wrap: wrap; }
 .di2-help {
@@ -596,11 +596,8 @@ planned-list { display: flex; flex-direction: column; gap: var(--gap); container
 }
 .planned-more--chevron { transition: transform .2s; }
 .planned-more[aria-expanded="true"] .planned-more--chevron { transform: rotate(180deg); }
-.sensor-ant { border-top: 1px solid var(--border); border-bottom: none; padding-top: var(--gap); }
 .sensor-sources { display: flex; flex-direction: column; gap: 8px; }
 .sensor-sources select { width: auto; }
-ant-device-request { display: flex; flex-direction: column; gap: 8px; margin-top: var(--gap); }
-.ant-devices { display: flex; flex-direction: column; gap: 6px; }
 
 /* rides */
 .ride-rows { display: flex; flex-direction: column; }

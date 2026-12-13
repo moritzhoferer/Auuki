@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Personal fork of [Auuki](https://github.com/dvmarinoff/Auuki): a browser PWA for
-structured indoor cycling workouts (Web Bluetooth/ANT+, vanilla JS Web Components, no
+structured indoor cycling workouts (Web Bluetooth, vanilla JS Web Components, no
 framework, Parcel, Jest). `home` adds a self-hosted Python server in `server/`.
 
 Design first for riding with another app open in a side-by-side or stacked split.
@@ -33,7 +33,9 @@ Deployment: [docs/self-hosting.md](docs/self-hosting.md) ("Updating").
 - `src/views/`: Custom Elements subclassing `UIView` (`ui.js`). Markup in
   `src/index.html`, styles in `src/css/app.css`, icons from the sprite in index.html.
 - `src/watch.js`: workout timer, sets targets per step. `src/workouts/zwo.js`: .zwo I/O.
-- `src/ble/`, `src/ant/`, `src/fit/`: device protocols and FIT encode/decode.
+- `src/ble/`, `src/fit/`: device protocols and FIT encode/decode.
+- `src/ant/`: upstream's ANT+ engine, kept unchanged for upstream syncs but not loaded:
+  ANT+ is hidden from the UI here. Don't wire it back up or surface `ant:` sources.
 
 Gotchas:
 - `power3s` is a 3 s block mean emitted every 3 s, not rolling. `lapTime` and

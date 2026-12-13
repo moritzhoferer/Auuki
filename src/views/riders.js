@@ -447,7 +447,7 @@ class RiderSetup extends UIView {
             accounts: `<div class="stack"><div class="card account-list"><intervals-account></intervals-account><garmin-account></garmin-account></div>
                 <body-source class="card"></body-source></div>`,
             body: `<body-settings class="card"></body-settings>`,
-            sensors: `<sensor-list class="card"></sensor-list><ant-device-request class="card"></ant-device-request>`,
+            sensors: `<sensor-list class="card"></sensor-list>`,
         }[this.step];
 
         this.innerHTML = `<header class="screen--head">

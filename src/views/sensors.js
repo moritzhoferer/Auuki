@@ -6,11 +6,9 @@ import { sensors, sharedMetrics, providers, isConnected, connectedCount } from '
 //
 // <sensor-badges>  compact status icons, opens the sensors sheet
 // <sensor-list>    one row per sensor type: status, name, battery, connect
-// <ant-device-request>  ANT+ search results, pick one to pair
 //
 
 xf.sub('ui:sensor:switch', (source) => xf.dispatch(`ui:${source}:switch`));
-xf.sub('ui:sensor:ant-driver', () => xf.dispatch('ui:ant:driver:switch'));
 // Di2: which lever is + (harder / next interval) depends on the E-TUBE setup
 xf.sub('ui:sensor:di2-swap', (value) => xf.dispatch('sources', {di2Swap: value === 'on'}));
 xf.sub('ui:sensor:source', (value) => xf.dispatch('sources:pick', value));
@@ -55,25 +53,18 @@ class SensorBadges extends UIView {
 customElements.define('sensor-badges', SensorBadges);
 
 class SensorList extends UIView {
-    props() { return ['sensors', 'antDriver', 'sources', 'tyre']; }
+    props() { return ['sensors', 'sources', 'tyre']; }
     render() {
         const status = this.data.sensors ?? {};
-        const antOn = equals(this.data.antDriver, 'on');
 
         const row = (sensor) => {
             const entry = status[sensor.id] ?? {};
             const on = entry.status === 'on';
             // while a dropped sensor is looked for, Connect stays usable to pick one by hand
             const busy = entry.status === 'connecting' && !entry.reconnecting;
-            const viaAnt = equals(entry.via, 'ANT+');
-            const bleBtn = (on && !viaAnt) || !on ?
-                `<button class="btn ${on ? 'btn--ghost' : ''}" data-action="sensor:switch" data-param="${sensor.ble}"
-                    ${busy || (on && viaAnt) ? 'disabled' : ''}
-                    aria-label="${on ? 'Disconnect' : 'Connect'} ${html(sensor.label)}${on ? '' : ' over Bluetooth'}">${on ? 'Disconnect' : 'Connect'}</button>` : '';
-            const antBtn = sensor.ant && antOn && (!on || viaAnt) ?
-                `<button class="btn ${on ? 'btn--ghost' : ''}" data-action="sensor:switch" data-param="${sensor.ant}"
-                    ${entry.status === 'connecting' ? 'disabled' : ''}
-                    aria-label="${on ? 'Disconnect' : 'Connect'} ${html(sensor.label)} over ANT+">${on ? 'Disconnect' : 'ANT+'}</button>` : '';
+            const bleBtn = `<button class="btn ${on ? 'btn--ghost' : ''}" data-action="sensor:switch" data-param="${sensor.ble}"
+                    ${busy ? 'disabled' : ''}
+                    aria-label="${on ? 'Disconnect' : 'Connect'} ${html(sensor.label)}${on ? '' : ' over Bluetooth'}">${on ? 'Disconnect' : 'Connect'}</button>`;
             const extra = equals(sensor.id, 'di2') ? this.di2Template() :
                           equals(sensor.id, 'speed') ? this.tyreTemplate() : '';
             return `<li class="sensor-row${extra ? ' sensor-row--wrap' : ''}" data-status="${entry.status ?? 'off'}">
@@ -82,7 +73,7 @@ class SensorList extends UIView {
                     <span class="sensor-row--label">${html(sensor.label)}</span>
                     <span class="sensor-row--status">${html(statusText(entry, sensor))}</span>
                 </span>
-                <span class="sensor-row--actions">${on && viaAnt ? '' : bleBtn}${antBtn}</span>
+                <span class="sensor-row--actions">${bleBtn}</span>
                 ${extra}
             </li>`;
         };
@@ -102,13 +93,7 @@ class SensorList extends UIView {
                 </summary>
                 <ul class="sensor-rows" aria-label="More sensors">${more.map(row).join('')}</ul>
             </details>
-            ${this.sourcesTemplate(status)}
-            <div class="sensor-ant">
-                <span><span class="sensor-row--label">ANT+ USB stick</span>
-                <span class="sensor-row--status">${antOn ? 'On: trainer and heart rate can use ANT+' : 'Off'}</span></span>
-                <button class="btn btn--ghost" data-action="sensor:ant-driver"
-                    aria-label="${antOn ? 'Turn off the ANT+ stick' : 'Use an ANT+ USB stick'}">${antOn ? 'Turn off' : 'Use ANT+'}</button>
-            </div>`;
+            ${this.sourcesTemplate(status)}`;
     }
     // what each Di2 press does, follows the left/right swap
     di2Template() {
@@ -163,53 +148,5 @@ class SensorList extends UIView {
 }
 
 customElements.define('sensor-list', SensorList);
-
-class ANTDeviceRequest extends HTMLElement {
-    connectedCallback() {
-        this.abortController = new AbortController();
-        const signal = { signal: this.abortController.signal };
-        this.devices = new Map();
-        this.hidden = true;
-        xf.sub('ant:search:start',  () => this.open(), signal);
-        xf.sub('ant:search:cancel', () => this.close(), signal);
-        xf.sub('ant:search:found',  (channelId) => this.add(channelId), signal);
-        this.addEventListener('click', (e) => {
-            const $item = e.target.closest('[data-device]');
-            if($item) this.pair(parseInt($item.dataset.device));
-            if(e.target.closest('[data-cancel]')) xf.dispatch('ant:search:cancel');
-        }, signal);
-    }
-    disconnectedCallback() {
-        this.abortController.abort();
-    }
-    open() {
-        this.devices = new Map();
-        this.hidden = false;
-        this.render();
-    }
-    close() {
-        this.hidden = true;
-    }
-    add(channelId) {
-        if(this.devices.has(channelId.deviceNumber)) return;
-        this.devices.set(channelId.deviceNumber, channelId);
-        this.render();
-    }
-    pair(deviceNumber) {
-        const channelId = this.devices.get(deviceNumber);
-        this.close();
-        xf.dispatch('ant:search:pair', channelId);
-    }
-    render() {
-        const items = [...this.devices.values()].map(d =>
-            `<li><button class="btn btn--ghost" data-device="${html(d.deviceNumber)}">ANT+ ${html(d.deviceType)} · ${html(d.deviceNumber)}</button></li>`
-        ).join('');
-        this.innerHTML = `<p class="sensor-row--label">Searching for ANT+ devices…</p>
-            <ul class="ant-devices">${items}</ul>
-            <button class="btn btn--ghost" data-cancel>Cancel search</button>`;
-    }
-}
-
-customElements.define('ant-device-request', ANTDeviceRequest);
 
 export { SensorBadges, SensorList };
