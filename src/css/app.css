@@ -1151,3 +1151,5 @@ ride-grid[data-strip] .ride-fields[data-size="m"] metric-tile { grid-row: auto; 
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }
 }
+/* free steps in ERG: the lead-in cue, one line at every size */
+pacing-box[data-handover] .rp-pacing--status { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -2,6 +2,7 @@ import { equals, exists, empty, xf } from './functions.js';
 import { models } from './models/models.js';
 import { EventType } from './activity/enums.js';
 import { cadenceRange } from './models/targets.js';
+import { Handover } from './handover.js';
 import { stepRange, scaleRange, scaleWatts, clampIntensity, intensityLimits,
          autoStartWatts, autoStartDefault, } from './models/range.js';
 
@@ -466,6 +467,8 @@ xf.reg('watch:stepIndex',     (index, db) => {
     const distanceTarget = db.workout.intervals[intervalIndex].steps[index].distance;
     const step           = db.workout.intervals[intervalIndex].steps[index];
 
+    // free steps in ERG hand over to slope, before the power target goes out
+    xf.dispatch('handover:step', {step, next: stepAfter(db.workout.intervals, intervalIndex, index)});
     setPowerTargets(step, db);
 
     // set targets only, the control mode stays the user's choice
@@ -482,6 +485,13 @@ xf.reg('watch:stepIndex',     (index, db) => {
     }
     xf.dispatch('ui:cadence-target-range-set', cadenceRange(step));
 });
+
+// the step after this one, across intervals
+function stepAfter(intervals = [], intervalIndex, stepIndex) {
+    const steps = intervals[intervalIndex]?.steps ?? [];
+    if(stepIndex + 1 < steps.length) return steps[stepIndex + 1];
+    return intervals[intervalIndex + 1]?.steps?.[0];
+}
 
 // the power target and range of a workout step, scaled by the workout intensity
 function setPowerTargets(step = {}, db) {
@@ -605,5 +615,6 @@ function messageAt(textEvents, second) {
 }
 
 const watch = new Watch();
+const handover = new Handover();
 
 export { watch };

@@ -23,6 +23,7 @@ function ReactiveConnectable(args = {}) {
 
     // state
     let mode = ControlMode.erg;
+    let override = null;
     // what a speed/cadence (CSC) device turned out to send: 'cadence', 'speed'
     let measures = [];
 
@@ -158,19 +159,28 @@ function ReactiveConnectable(args = {}) {
         mode = x;
     }
 
+    // free steps in ERG: the trainer rides in slope without changing the rider's mode
+    function onModeOverride(x) {
+        override = x;
+    }
+
+    function drivenMode() {
+        return override ?? mode;
+    }
+
     function onUserWeight(x) {
         if(!connectable.isConnected()) return;
     }
 
     function onPowerTarget(powerTarget) {
         if(!connectable.isConnected() ||
-           !equals(mode, ControlMode.erg)) return;
+           !equals(drivenMode(), ControlMode.erg)) return;
         connectable.services.trainer.setPowerTarget({power: powerTarget});
     }
 
     function onResistanceTarget(resistanceTarget) {
         if(!connectable.isConnected() ||
-           !equals(mode, ControlMode.resistance)) return;
+           !equals(drivenMode(), ControlMode.resistance)) return;
         connectable.services.trainer.setResistanceTarget({
             resistance: resistanceTarget,
         });
@@ -178,7 +188,7 @@ function ReactiveConnectable(args = {}) {
 
     function onSlopeTarget(slopeTarget) {
         if(!connectable.isConnected() ||
-           !equals(mode, ControlMode.sim)) return;
+           !equals(drivenMode(), ControlMode.sim)) return;
         connectable.services.trainer.setSimulation({grade: slopeTarget});
     }
 
@@ -196,6 +206,7 @@ function ReactiveConnectable(args = {}) {
 
         if(equals(deviceType, Device.controllable)) {
             xf.sub('db:mode',             onMode, signal);
+            xf.sub('db:modeOverride',     onModeOverride, signal);
             xf.sub('db:weight',           onUserWeight, signal);
             xf.sub('db:powerTarget',      onPowerTarget, signal);
             xf.sub('db:resistanceTarget', onResistanceTarget, signal);

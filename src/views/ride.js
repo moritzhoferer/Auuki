@@ -14,6 +14,7 @@ import {
 import { rideLayout, stripQuery } from '../models/layout.js';
 import { trainerLocked } from '../models/sensors.js';
 import { windowLabel } from '../models/power-window.js';
+import { handoverText } from '../models/handover.js';
 
 //
 // The ride screen keeps the same section order in one, two, or four columns.
@@ -136,7 +137,7 @@ function statusKey(status) {
 class PacingBox extends RideView {
     props() {
         return ['powerDisplay', 'powerWindow', 'powerLap', 'powerTargetRange', 'powerTolerance', 'ftp', 'watchStatus',
-                'cadence', 'cadenceLap', 'cadenceTargetRange', 'sensors'];
+                'cadence', 'cadenceLap', 'cadenceTargetRange', 'sensors', 'handover'];
     }
     config() {
         this.$status  = this.querySelector('.rp-pacing--status');
@@ -181,8 +182,11 @@ class PacingBox extends RideView {
         const key    = statusKey(status);
 
         this.dataset.zone = status.zone;
-        this.$status.textContent = equals(status.zone, 'none') ? '' :
-            (equals(worse, 'secondary') ? secondaryStatusText.cadence[key] : undefined) ?? statusText[key];
+        // free steps in ERG: the lead-in cue takes the status line
+        const cue = running ? handoverText(this.data.handover?.phase, this.data.handover?.seconds) : '';
+        this.toggleAttribute('data-handover', cue !== '');
+        this.$status.textContent = cue || (equals(status.zone, 'none') ? '' :
+            (equals(worse, 'secondary') ? secondaryStatusText.cadence[key] : undefined) ?? statusText[key]);
     }
     renderPower() {
         const { powerDisplay = 0, powerLap = 0, powerTargetRange, powerTolerance = 7, ftp = 0 } = this.data;

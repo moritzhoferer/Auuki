@@ -57,6 +57,26 @@ describe('<pacing-box>', () => {
         expect(box.querySelector('.rp-gauge--avg').style.display).toBe('none');
     });
 
+    test('free step lead-in: the cue takes the status line, then the zone again', async () => {
+        setDb({ftp: 295, powerTolerance: 7, powerTargetRange: {low: 265, high: 275},
+               watchStatus: 'started', powerLap: 0, powerDisplay: 270,
+               handover: {phase: 'gear', seconds: 12}});
+        await frame();
+        const $status = box.querySelector('.rp-pacing--status');
+        expect($status.textContent).toBe('◆ Free in 12 s · shift now');
+        expect(box.hasAttribute('data-handover')).toBe(true);
+        expect(box.dataset.zone).toBe('in');
+
+        setDb({powerTargetRange: {low: 0, high: 0}, handover: {phase: 'free', seconds: 0}});
+        await frame();
+        expect($status.textContent).toBe('◆ Free · your pace');
+
+        setDb({powerTargetRange: {low: 265, high: 275}, handover: {phase: 'none', seconds: 0}});
+        await frame();
+        expect($status.textContent).toBe('● IN RANGE · hold it');
+        expect(box.hasAttribute('data-handover')).toBe(false);
+    });
+
     test('unit shows the power averaging', async () => {
         setDb({powerDisplay: 201.6, powerWindow: 30});
         await frame();

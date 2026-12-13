@@ -2,6 +2,7 @@ import { xf, equals } from '../functions.js';
 import { UIView, html, icon } from './ui.js';
 import { isConnected } from '../models/sensors.js';
 import { autoStartWatts, autoStartDefault } from '../models/range.js';
+import { freeSteps } from '../models/handover.js';
 
 //
 // Small parts of single screens: greeting, ready check, ride title, preferences.
@@ -19,7 +20,7 @@ customElements.define('start-greeting', StartGreeting);
 
 // what's missing before the ride can start
 class ReadyCheck extends UIView {
-    props() { return ['sensors', 'rideKind']; }
+    props() { return ['sensors', 'rideKind', 'workout', 'mode']; }
     render() {
         const status = this.data.sensors ?? {};
         const trainer = isConnected(status, 'trainer');
@@ -30,11 +31,26 @@ class ReadyCheck extends UIView {
             'ERG, resistance and slope need a connected smart trainer. Without one, mode and target are locked during the ride.' :
             'ERG, resistance and slope need a connected smart trainer.']);
         if(!isConnected(status, 'hrm')) notes.push(['info', 'No heart rate sensor connected.']);
+        const free = freeNote(this.data);
         this.innerHTML = notes.length ? `<ul class="notes">${notes.map(([kind, text]) =>
             `<li class="note note--${kind}">${icon(kind === 'warn' ? 'alert' : 'info')}<span>${html(text)}</span></li>`).join('')}</ul>
             <button class="btn btn--ghost" data-action="sheet" data-param="sensors">${icon('sensors')}<span>Connect sensors</span></button>` :
             `<p class="note note--ok">${icon('check')}<span>Sensors ready.</span></p>`;
+        if(free) this.insertAdjacentHTML('afterbegin',
+            `<p class="note note--info">${icon('info')}<span>${html(free)}</span></p>`);
     }
+}
+
+// steps without a power target, said before the start: in ERG the trainer hands over to slope
+function freeNote({workout, rideKind, mode}) {
+    if(!equals(rideKind, 'workout') || !equals(mode, 'erg')) return '';
+    const {count, duration, all} = freeSteps(workout);
+    if(!count) return '';
+    if(all) return 'No step has a power target: in ERG the trainer rides in slope mode and you set the pace with your gears.';
+    const minutes = Math.round(duration / 60);
+    const time = minutes >= 1 ? `${minutes} min` : `${duration} s`;
+    return `${count} ${count === 1 ? 'step has' : 'steps have'} no power target (${time}): ` +
+        'ERG hands over to slope mode before them, and you set the pace with your gears.';
 }
 
 customElements.define('ready-check', ReadyCheck);

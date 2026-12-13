@@ -63,6 +63,10 @@ let db = {
     powerTargetRange: {low: 0, high: 0},
     // the step's secondary target, see models/targets.js
     cadenceTargetRange: {low: 0, high: 0},
+    // free steps in ERG (models/handover.js): the mode the trainer is driven in, when it is
+    // not the rider's choice, and the lead-in cue
+    modeOverride: null,
+    handover: {phase: 'none', seconds: 0},
     intensity: 100, // workout intensity in %, scales every workout power target (watch.js)
     powerTolerance: models.powerTolerance.default,
     timeInRange: 0,
@@ -229,6 +233,11 @@ xf.reg('watch:stopped', (_, db) => {
     db.timeInRange = timeInRange.reset();
     db.powerTargetRange = {low: 0, high: 0};
     db.cadenceTargetRange = {low: 0, high: 0};
+});
+xf.reg('handover:mode', (mode, db) => { db.modeOverride = mode ?? null; });
+xf.reg('handover:cue', (cue, db) => {
+    if(db.handover?.phase === cue.phase && db.handover?.seconds === cue.seconds) return;
+    db.handover = cue;
 });
 xf.reg('ui:auto-finish-set', (value, db) => { db.autoFinish = Boolean(value); });
 
