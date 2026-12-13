@@ -16,22 +16,6 @@ const resources = [
 
     'activity/enums.js',
 
-    'ant/ant.js',
-    'ant/channel.js',
-    'ant/common.js',
-    'ant/constants.js',
-    'ant/controllable.js',
-    'ant/device.js',
-    'ant/fec-channel.js',
-    'ant/fec.js',
-    'ant/hrm-channel.js',
-    'ant/hrm.js',
-    'ant/message.js',
-    'ant/polyfill.js',
-    'ant/search-channel.js',
-    'ant/types.js',
-    'ant/web-serial.js',
-
     'ble/bas/bas.js',
     'ble/bas/battery-level.js',
 
@@ -125,7 +109,6 @@ const resources = [
 
     'views/active-list-item.js',
     'views/activity-list.js',
-    'views/ant-device-scan.js',
     'views/auth-forms.js',
     'views/connection-switch.js',
     'views/data-views.js',

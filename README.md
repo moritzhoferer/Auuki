@@ -149,8 +149,12 @@ hand is forgotten, and switching riders brings in the other rider's sensors. If 
 setting is off, the browser console shows `getDevices not supported`.
 
 Trainers work over Bluetooth FTMS, Tacx FE-C over BLE or Wahoo CPS, which covers most
-smart trainers since 2020. ANT+ through a USB stick is experimental. See the
+smart trainers since 2020. See the
 [original README](https://github.com/dvmarinoff/Auuki#supported-trainers) for details.
+
+ANT+ is hidden in this version: the app connects over Bluetooth only. Upstream's ANT+
+engine (`src/ant/`) is kept unchanged so the fork stays easy to sync with upstream, but
+nothing in the app loads it or shows a control for it.
 
 ## Credits and license
 
