@@ -50,6 +50,13 @@ function Qubic(a, b, c, d) {
 }
 // end Qubic
 
+// The virtual road's air: density (kg/m³) and drag area CdA (m²), a rider on the hoods.
+const airDensity = 1.275;
+const dragArea   = 0.4;
+// ½ · ρ · CdA in kg/m at the trainers' 0.01 resolution: 0.26. Trainers in slope mode get
+// the same road, so their speed and the virtual speed agree.
+const windResistance = Math.round(0.5 * airDensity * dragArea * 100) / 100;
+
 // Road cycling power model based on Martin et al.
 function Model(args = { use: {}}) {
     const defaults = {
@@ -60,10 +67,10 @@ function Model(args = { use: {}}) {
         drivetrainLoss: 0.02,
         crr: 0.004,
         windSpeed: 0,
-        rho:             1.275,
+        rho:             airDensity,
         dragCoefficient: 1.0,
         frontalArea:     0.4,
-        CdA:             0.4,
+        CdA:             dragArea,
         draftingFactor:  1,
 
         use: {
@@ -312,5 +319,5 @@ function Model(args = { use: {}}) {
 }
 
 
-export { Model };
+export { Model, windResistance };
 

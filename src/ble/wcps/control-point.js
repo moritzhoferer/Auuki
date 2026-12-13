@@ -1,4 +1,5 @@
 import { equals, exists, toFixed, Spec, hex, dataviewToArray, print, } from '../../functions.js';
+import { windResistance } from '../../physics.js';
 
 function RequestControl() {
     const opCode = 0x20; // 32
@@ -142,7 +143,7 @@ function SIM() {
             resolution: 0.0001, unit: '', size: 2, min: 0, max: 6.5535, default: 0.004
         },
         windResistance: {
-            resolution: 0.001, unit: 'kg/m', size: 2, min: 0, max: 65.535, default: 0.51
+            resolution: 0.001, unit: 'kg/m', size: 2, min: 0, max: 65.535, default: windResistance
         },
     };
 
