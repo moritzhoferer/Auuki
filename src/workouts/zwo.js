@@ -908,11 +908,50 @@ const body = Body();
 
 const parser    = new DOMParser();
 
+// Document -> Int | undefined
+// <ftpOverride> is the FTP the file's power fractions were written for
+// (intervals.icu adds it to workouts with watt targets)
+function readFtpOverride(doc) {
+    const value = parseInt(readContent(doc.querySelector('ftpOverride')));
+    return (Number.isFinite(value) && value > 0) ? value : undefined;
+}
+
+// step values below 9 are fractions of FTP, larger values are watts
+const powerKeys = ['power', 'powerLow', 'powerHigh'];
+
+// Number, Int -> Number
+// a fraction of the override FTP in watts; values that are already watts, 0,
+// or would end up below 9 W (and so read as a fraction again) stay as they are
+function fractionToWatts(value, ftp) {
+    if(!(value > 0) || value >= 9) return value;
+    const watts = Math.round(value * ftp);
+    return watts >= 9 ? watts : value;
+}
+
+// [Interval], Int -> [Interval]
+// fixes the power targets to the watts they were written for,
+// so the rider's own FTP doesn't scale them
+function applyFtpOverride(intervals, ftp) {
+    if(!exists(ftp)) return intervals;
+
+    return intervals.map((interval) => Object.assign(interval, {
+        steps: interval.steps.map((step) => {
+            for(const key of powerKeys) {
+                if(exists(step[key])) step[key] = fractionToWatts(step[key], ftp);
+            }
+            return step;
+        }),
+    }));
+}
+
 function readToInterval(zwo) {
-    const doc       = parser.parseFromString(zwo, 'text/xml');
-    const meta      = head.read({doc});
-    const intervals = body.readToInterval({doc});
-    const duration  = intervals.reduce((acc, i) => acc + i.duration, 0);
+    const doc         = parser.parseFromString(zwo, 'text/xml');
+    const meta        = head.read({doc});
+    const ftpOverride = readFtpOverride(doc);
+    const intervals   = applyFtpOverride(body.readToInterval({doc}), ftpOverride);
+    const duration    = intervals.reduce((acc, i) => acc + i.duration, 0);
+
+    if(exists(ftpOverride)) meta.ftpOverride = ftpOverride;
 
     return {
         meta:      Object.assign(meta, {duration}),
