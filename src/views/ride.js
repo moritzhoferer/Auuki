@@ -175,6 +175,8 @@ class PacingBox extends RideView {
         const secondStatus = hasSecond ? this.renderSecond() : {zone: 'none', side: 'none'};
 
         this.toggleAttribute('data-second', hasSecond);
+        // a free step has no range: no "In range" in the legend
+        this.toggleAttribute('data-free', running && !hasRange(powerTargetRange));
         this.dataset.powerZone = powerStatus.zone;
 
         const worse  = worseTarget(powerStatus, secondStatus);

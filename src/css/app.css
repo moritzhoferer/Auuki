@@ -1153,3 +1153,5 @@ ride-grid[data-strip] .ride-fields[data-size="m"] metric-tile { grid-row: auto; 
 }
 /* free steps in ERG: the lead-in cue, one line at every size */
 pacing-box[data-handover] .rp-pacing--status { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a free step has no range: the legend keeps only the interval average */
+pacing-box[data-free] .rp-stat--range { display: none; }

@@ -70,11 +70,13 @@ describe('<pacing-box>', () => {
         setDb({powerTargetRange: {low: 0, high: 0}, handover: {phase: 'free', seconds: 0}});
         await frame();
         expect($status.textContent).toBe('◆ Free · your pace');
+        expect(box.hasAttribute('data-free')).toBe(true);
 
         setDb({powerTargetRange: {low: 265, high: 275}, handover: {phase: 'none', seconds: 0}});
         await frame();
         expect($status.textContent).toBe('● IN RANGE · hold it');
         expect(box.hasAttribute('data-handover')).toBe(false);
+        expect(box.hasAttribute('data-free')).toBe(false);
     });
 
     test('unit shows the power averaging', async () => {
