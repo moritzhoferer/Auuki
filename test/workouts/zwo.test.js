@@ -3,7 +3,7 @@
  */
 
 import { zwo } from '../../src/workouts/zwo.js';
-import { repeat } from '../../src/functions.js';
+import { repeat, first } from '../../src/functions.js';
 
 import { JSDOM } from 'jsdom';
 
@@ -464,4 +464,62 @@ test('cadence ranges survive FreeRide and repeat imports and a ZWO round trip', 
     ]);
     const exported = zwo.readToInterval(zwo.write(zwo.fromInterval(workout)));
     expect(exported.intervals).toEqual(workout.intervals);
+});
+
+describe('ftpOverride: power targets for the FTP the file was written for', () => {
+    // intervals.icu writes watt targets as fractions of the athlete's FTP there,
+    // and adds that FTP as <ftpOverride> (dvmarinoff/Auuki#245)
+    const workout = (body, ftpOverride = '<ftpOverride>242</ftpOverride>') => zwo.readToInterval(`
+        <workout_file>
+            <name>Watt steps</name>
+            <sportType>bike</sportType>
+            ${ftpOverride}
+            <workout>${body}</workout>
+        </workout_file>`);
+
+    test('fractions become the watts they were written for', () => {
+        const res = workout(`
+            <SteadyState show_avg="1" Power="0.661" Duration="300"/>
+            <SteadyState show_avg="1" Power="0.0" Duration="60"/>
+            <SteadyState Duration="300" PowerLow="0.578" PowerHigh="0.619"/>`);
+
+        expect(res.meta.ftpOverride).toBe(242);
+        expect(res.intervals[0].steps[0].power).toBe(160);
+        expect(res.intervals[1].steps[0].power).toBe(0);
+        expect(res.intervals[2].steps[0].powerLow).toBe(140);
+        expect(res.intervals[2].steps[0].powerHigh).toBe(150);
+    });
+
+    test('ramps and repeats are converted step by step', () => {
+        const res = workout(`
+            <Warmup Duration="60" PowerLow="0.5" PowerHigh="0.6"/>
+            <IntervalsT Repeat="2" OnDuration="30" OffDuration="30" OnPower="1.24" OffPower="0.413"/>`);
+
+        const warmup = res.intervals[0].steps.map(s => s.power);
+        expect(first(warmup)).toBe(121);
+        expect(warmup.every(w => Number.isInteger(w) && w >= 121 && w <= 145)).toBe(true);
+
+        const repeats = res.intervals.slice(1).flatMap(i => i.steps.map(s => s.power));
+        expect(repeats).toEqual([300, 100, 300, 100]);
+    });
+
+    test('without ftpOverride the fractions stay fractions', () => {
+        const res = workout(`<SteadyState Power="0.661" Duration="300"/>`, '');
+
+        expect(res.meta.ftpOverride).toBeUndefined();
+        expect(res.intervals[0].steps[0].power).toBe(0.661);
+    });
+
+    test('tiny targets that would read as a fraction again stay fractions', () => {
+        const res = workout(`<SteadyState Power="0.02" Duration="60"/>`);
+
+        expect(res.intervals[0].steps[0].power).toBe(0.02);
+    });
+
+    test('the watts survive a ZWO round trip', () => {
+        const res   = workout(`<SteadyState Power="0.661" Duration="300"/>`);
+        const again = zwo.readToInterval(zwo.write(zwo.fromInterval(res)));
+
+        expect(again.intervals[0].steps[0].power).toBe(160);
+    });
 });
