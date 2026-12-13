@@ -8,7 +8,7 @@ import { db } from '../../src/db.js';
 import {
     clampIntensity, scaleWatts, scaleRange,
     stepRange, hasRange, toleranceWatts, rangeStatus, gaugePosition, TimeInRange,
-    autoStartWatts, autoStartDefault,
+    autoStartWatts, autoStartDefault, freeRideWatts,
 } from '../../src/models/range.js';
 
 const ftp = 295;
@@ -195,5 +195,23 @@ describe('autoStartWatts', () => {
         expect(autoStartWatts(workout({slope: 2}), ftp)).toBe(autoStartDefault);
         expect(autoStartWatts(undefined, ftp)).toBe(autoStartDefault);
         expect(autoStartWatts({intervals: []}, ftp)).toBe(autoStartDefault);
+    });
+});
+
+describe('freeRideWatts: ERG target a free ride starts with', () => {
+    test('35 % of FTP, rounded to 10 W', () => {
+        expect(freeRideWatts(200)).toBe(70);
+        expect(freeRideWatts(242)).toBe(80);  // 84.7
+        expect(freeRideWatts(295)).toBe(100); // 103.25
+        expect(freeRideWatts(300)).toBe(110); // 105, halves round up
+    });
+
+    test('a missing FTP uses the 200 W default', () => {
+        expect(freeRideWatts(undefined)).toBe(70);
+        expect(freeRideWatts(0)).toBe(70);
+    });
+
+    test('never 0 W', () => {
+        expect(freeRideWatts(10)).toBe(10);
     });
 });
