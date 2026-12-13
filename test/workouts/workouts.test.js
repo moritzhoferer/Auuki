@@ -5,6 +5,8 @@
 import { fileHandler } from '../../src/file.js';
 import { uuid } from '../../src/storage/uuid.js';
 import { zwo } from '../../src/workouts/zwo.js';
+import { leadIn, isFreeStep } from '../../src/models/handover.js';
+import { workouts } from '../../src/workouts/workouts.js';
 
 import { idb } from '../../src/storage/idb.js';
 import indexedDB from 'fake-indexeddb';
@@ -54,4 +56,20 @@ describe('FTP Test 20 min in the collection', () => {
             '5 min all-out, by feel', '20 min test: hardest pace you can hold evenly']);
         expect(workout.intervals.reduce((acc, i) => acc + i.duration, 0)).toBe(4500);
     });
+});
+
+test('Free Ride Transition Check gives ERG three complete handovers', () => {
+    const file = workouts.find(w => w.includes('<name>Free Ride Transition Check</name>'));
+    const { intervals } = zwo.readToInterval(file);
+    const steps = intervals.flatMap(interval => interval.steps);
+    const freeSteps = steps.map((step, index) => isFreeStep(step) ? index : -1).filter(index => index >= 0);
+
+    expect(steps.reduce((total, step) => total + step.duration, 0)).toBe(12 * 60 + 30);
+    expect(freeSteps.map(index => steps[index].duration)).toEqual([60, 60, 60]);
+    for(const index of freeSteps) {
+        expect(steps[index].slope).toBeUndefined();
+        expect(steps[index - 1].power).toBe(0.65);
+        expect(steps[index - 1].duration).toBeGreaterThanOrEqual(leadIn.gear);
+        expect(isFreeStep(steps[index + 1])).toBe(false);
+    }
 });
