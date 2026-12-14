@@ -733,10 +733,13 @@ ride-grid[data-compact] .rp-slot { display: none; }
 
 /* Workout context, power and trainer controls, and the metric groups. */
 .ride-context { container-type: inline-size; display: flex; flex-direction: column; justify-content: center; }
-.ride-power { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) max(46px, var(--unit)); gap: var(--gap); }
+.ride-power { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .ride-metrics { display: grid; grid-template-rows: subgrid; }
 .ride-fields[hidden] { display: none; }
-interval-block { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 2px; }
+/* fills the context block, so the next card sits on its bottom edge, 8 px above the trainer bar
+   (the same gap as between all cards); the countdown and progress bar sit together in the room above it */
+interval-block { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 2px 2px 0; }
+.rp-interval--row { margin-top: auto; }
 .rp-interval--head { display: flex; align-items: baseline; gap: 12px; min-height: 1.2em; }
 .rp-interval--label { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rp-interval--elapsed { margin-left: auto; color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -745,13 +748,24 @@ interval-block { display: flex; flex-direction: column; justify-content: center;
 ride-grid[data-wide] .rp-interval--countdown { font-size: 64px; }
 .rp-interval--left { color: var(--muted); font-weight: 600; }
 interval-block.final .rp-interval--countdown { color: var(--near); }
-.rp-interval--progress { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.rp-interval--progress { margin-bottom: auto; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
 .rp-interval--progress-bar { height: 100%; width: 0; background: var(--primary); transition: width .9s linear; }
 /* last 5 s: amber and blinking once a second, the next interval is about to start */
 interval-block.final .rp-interval--progress-bar { background: var(--near); animation: final-blink 1s ease-in-out infinite; }
 @keyframes final-blink { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { interval-block.final .rp-interval--progress-bar { animation: none; } }
 .rp-interval--next { font-size: .9rem; }
+/* the next interval is a card as high as the trainer bar, on the bottom edge of the interval block */
+interval-block .rp-interval--next {
+    flex: none;
+    box-sizing: border-box;
+    height: var(--unit);
+    margin-top: auto;
+    padding: 0 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+}
 interval-block.final .rp-interval--next > span { color: var(--near); }
 
 .ride-elapsed { display: flex; flex-direction: column; justify-content: center; padding: 0 2px; }
@@ -1118,27 +1132,14 @@ button.editor--td { cursor: pointer; }
 }
 
 ride-grid[data-strip] { column-gap: 12px; align-content: stretch; overflow: hidden; }
-ride-grid[data-strip] interval-block { flex: 1; justify-content: flex-start; padding: 2px 2px 0; }
-ride-grid[data-strip] .rp-interval--row { margin-top: auto; }
 /* Keep the workout name with the interval when the app bar becomes a rail. */
 .rp-interval--workout {
     display: block; flex: none;
     color: var(--muted); font-size: .8rem; line-height: 1.2; text-transform: uppercase; letter-spacing: .05em;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-ride-grid[data-strip] .rp-interval--countdown { font-size: clamp(28px, 22cqi, 64px); }
-/* the next interval lines up with the mode and target bar beside it: one unit high,
-   the same border and corners, both on the bottom edge of the grid */
-ride-grid[data-strip] .rp-interval--next {
-    flex: none;
-    box-sizing: border-box;
-    height: var(--unit);
-    margin-top: auto;
-    padding: 0 12px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-}
+/* the height cap keeps the countdown, next card and trainer bar inside a 260 px strip */
+ride-grid[data-strip] .rp-interval--countdown { font-size: clamp(28px, min(22cqi, 16vh), 64px); }
 ride-grid[data-strip] .ride-fields { grid-auto-rows: minmax(0, 1fr); }
 ride-grid[data-strip] .ride-fields[data-size="m"] metric-tile { grid-row: auto; }
 @container (max-width: 170px) {
