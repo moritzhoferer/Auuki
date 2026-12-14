@@ -19,8 +19,9 @@ const stepName = {3: 's', 4: 'm', 5: 'l', 7: 'xl'};
 // the column width each step needs for a four-digit power (up to 1999 W); the unit is on the status line
 const pacingWidth = {3: 192, 4: 264, 5: 360, 7: 580};
 const pacingFits = (step, width) => width >= pacingWidth[step];
-// The smallest ride layout has two context rows, three gauge rows, and one trainer row.
-const minRows = 2 + pacingSteps.at(-1) + 1;
+// The smallest ride layout has three context rows (interval and next card), one trainer row and three gauge rows.
+const contextRows = 3;
+const minRows = contextRows + 1 + pacingSteps.at(-1);
 const minUnit = 32;         // below this rows are not shrunk any further
 
 // Number -> Int
@@ -35,8 +36,8 @@ function group(size, fields, width) {
     return {size, fields, cols, span: fields.length ? Math.ceil(fields.length / cols) * fieldRows[size] : 0};
 }
 
-// The power section reserves its last row for the trainer controls.
-const power = (row, gaugeRows) => ({key: 'power', col: 1, row, span: gaugeRows + 1, step: stepName[gaugeRows]});
+// Reading order, in every layout: interval with the next card, trainer bar, pacing box, fields, profile.
+const power = (row, gaugeRows) => ({key: 'power', col: 1, row, span: gaugeRows, step: stepName[gaugeRows]});
 const fieldsItem = (col, row, groups) => ({
     key: 'fields', col, row, span: groups.reduce((sum, g) => sum + g.span, 0), groups,
 });
@@ -64,7 +65,7 @@ function narrow(rows, width, kind, primary, secondary) {
     let p = pacingSteps.at(-1);
     let fields = primary.slice(0, fr * cols);
 
-    const used = () => 3 + p + fieldRowsFor(fields.length) + profile;
+    const used = () => minRows - pacingSteps.at(-1) + p + fieldRowsFor(fields.length) + profile;
     const free = () => rows - used();
     const growPacing = (to) => { if(to > p && to - p <= free() && pacingFits(to, width)) p = to; };
     const growProfile = (to) => { if(workout && profile && to > profile && to - profile <= free()) profile = to; };
@@ -88,8 +89,9 @@ function narrow(rows, width, kind, primary, secondary) {
 
     const items = [];
     let r = 1;
-    items.push({key: 'context', col: 1, row: r, span: 2}); r += 2;
-    items.push(power(r, p)); r += p + 1;
+    items.push({key: 'context', col: 1, row: r, span: contextRows}); r += contextRows;
+    items.push({key: 'trainer', col: 1, row: r, span: 1}); r += 1;
+    items.push(power(r, p)); r += p;
     if(fields.length) {
         const g = group('s', fields, width);
         items.push(fieldsItem(1, r, [g])); r += g.span;
@@ -103,13 +105,14 @@ function wide(rows, width, kind, primary, secondary) {
     const workout = kind !== 'free';
     const right = (width - columnGap) * rightShare;
     const left = (width - columnGap) - right;
-    const p = pacingSteps.find(x => 3 + x <= rows && pacingFits(x, left)) ?? pacingSteps.at(-1);
+    const p = pacingSteps.find(x => contextRows + 1 + x <= rows && pacingFits(x, left)) ?? pacingSteps.at(-1);
     // a row left under the pacing box goes to the interval above it: that block has no
     // border, so the room reads as space around the countdown, not as an empty box
-    const head = rows - 3 - p >= 1 ? 3 : 2;
+    const head = rows - contextRows - 1 - p >= 1 ? contextRows + 1 : contextRows;
     const items = [
         {key: 'context', col: 1, row: 1, span: head},
-        power(head + 1, p),
+        {key: 'trainer', col: 1, row: head + 1, span: 1},
+        power(head + 2, p),
     ];
 
     const bottom = workout ? 2 : 0;   // profile, at least 2 rows
@@ -136,15 +139,15 @@ function wide(rows, width, kind, primary, secondary) {
         const profile = rows - (r - 1) - bottom >= 1 ? 3 : 2;
         items.push({key: 'profile', col: 2, row: r, span: profile}); r += profile;
     }
-    const used = Math.max(head + p + 1, r - 1);
+    const used = Math.max(head + 1 + p, r - 1);
     return {rows, wide: true, items, spare: Math.max(0, rows - used)};
 }
 
 // strip: a short, wide window, like a browser split stacked under a video. The app bar
 // is a rail on the left (app.css) and the grid is one row of columns:
-//   workout: interval | pacing over the mode and target bar | fields | profile
-//   free:    elapsed  | pacing over the mode and target bar | fields
-// Each section fills the strip height. The trainer bar takes one unit inside power.
+//   workout: interval over the mode and target bar | pacing | fields | profile
+//   free:    elapsed  over the mode and target bar | pacing | fields
+// Each section fills the strip height. The trainer bar takes one unit under the interval.
 // stripQuery is repeated in app.css: keep the two the same.
 const stripQuery = '(max-height: 559px) and (min-aspect-ratio: 12/5)';
 const stripShares = {workout: [0.9, 1.15, 1.35, 1.1], free: [0.8, 1.1, 2.2]};
@@ -157,12 +160,16 @@ function strip(height, width, kind, primary, secondary) {
     const shares = stripShares[workout ? 'workout' : 'free'].filter((_, i) => i !== 2 || all.length);
     const total = shares.reduce((a, s) => a + s, 0);
     const inner = width - columnGap * (shares.length - 1);
-    const powerWidth = Math.max(inner * shares[1] / total, Math.min(220, inner * .38));
-    // Reserve room for three 44 px buttons and the trainer setting in short, narrow splits.
-    const widths = shares.map((s, i) => i === 1 ? powerWidth : (inner - powerWidth) * s / (total - shares[1]));
+    // The first column holds the trainer bar (mode button, the setting and two 44 px buttons),
+    // the second the pacing box with its playback buttons: both keep a minimum in narrow splits.
+    const contextWidth = Math.max(inner * shares[0] / total, Math.min(250, inner * .3));
+    const powerWidth = Math.max(inner * shares[1] / total, Math.min(220, inner * .3));
+    const rest = shares.slice(2).reduce((a, s) => a + s, 0);
+    const widths = shares.map((s, i) => i === 0 ? contextWidth : i === 1 ? powerWidth :
+        (inner - contextWidth - powerWidth) * s / rest);
 
-    // the pacing box gets what the bar leaves; its step is the biggest whose content fits
-    const pacingHeight = height - unit - gap;
+    // the pacing box gets the full height; its step is the biggest whose content fits
+    const pacingHeight = height;
     const step = pacingSteps.find(x => x * row - gap <= pacingHeight && pacingFits(x, widths[1])) ??
                  pacingSteps.at(-1);
 
@@ -178,12 +185,13 @@ function strip(height, width, kind, primary, secondary) {
 
     const items = [
         {key: 'context', col: 1, row: 1, span: 1},
-        {key: 'power', col: 2, row: 1, span: 1, step: stepName[step]},
+        {key: 'trainer', col: 1, row: 2, span: 1},
+        {key: 'power', col: 2, row: 1, span: 2, step: stepName[step]},
     ];
     if(fields.length) {
-        items.push(fieldsItem(3, 1, [{span: 1, size, cols, rows: fieldRows, fields}]));
+        items.push(fieldsItem(3, 1, [{span: 2, size, cols, rows: fieldRows, fields}]));
     }
-    if(workout) items.push({key: 'profile', col: shares.length, row: 1, span: 1});
+    if(workout) items.push({key: 'profile', col: shares.length, row: 1, span: 2});
     return {
         rows: 1, wide: false, strip: true, columns: widths, items, spare: 0,
         compact: pacingHeight < pacingSteps.at(-1) * row - gap,

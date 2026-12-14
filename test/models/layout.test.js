@@ -14,7 +14,7 @@ const fieldGroups = (l) => (item(l, 'fields')?.groups ?? []).map(i => `${i.size}
 
 // one line per screen: pacing step and rows, field groups, profile rows
 const summary = (l) => [
-    `${item(l, 'power').step}${item(l, 'power').span - 1}`,
+    `${item(l, 'power').step}${item(l, 'power').span}`,
     fieldGroups(l).join('+') || '-',
     item(l, 'profile')?.span ?? '-',
 ].join(' ');
@@ -37,33 +37,34 @@ describe('rowsFor', () => {
 
 describe('rideLayout matches the v3 mockup', () => {
     test.each([
-        [400, 880, few,  'm4 s2 2'],
-        [400, 880, many, 'm4 s2 2'],
-        [400, 800, few,  'm4 s1 2'],
-        [400, 800, many, 'm4 s2 1'],
-        [800, 700, few,  'l5 m6 2'],
-        [800, 700, many, 'l5 s4 3'],
+        [400, 880, few,  'm4 s1 2'],
+        [400, 880, many, 'm4 s2 1'],
+        [400, 800, few,  'm4 s1 1'],
+        [400, 800, many, 's3 s2 1'],
+        [800, 700, few,  'm4 m6 2'],
+        [800, 700, many, 'm4 s4 3'],
         [1440, 900, few,  'xl7 m4 3'],
         [1440, 900, many, 'xl7 m8 3'],
     ])('%i × %i, %j', (w, h, primary, expected) => {
         expect(summary(layout(w, h, primary))).toBe(expected);
     });
 
-    test('narrow: interval with next line, then pacing, fields, profile in one column', () => {
+    test('narrow: interval with next card, trainer bar, pacing, fields, profile in one column', () => {
         const l = layout(400, 880, many);
         expect(l.wide).toBe(false);
         expect(l.items.map(i => [i.key, i.col, i.row, i.span])).toEqual([
-            ['context', 1, 1, 2],
-            ['power', 1, 3, 5],
-            ['fields', 1, 8, 2],
-            ['profile', 1, 10, 2],
+            ['context', 1, 1, 3],
+            ['trainer', 1, 4, 1],
+            ['power', 1, 5, 4],
+            ['fields', 1, 9, 2],
+            ['profile', 1, 11, 1],
         ]);
         expect(item(l, 'fields').groups[0]).toMatchObject({size: 's', cols: 3, fields: many});
         expect(l.spare).toBe(0);
     });
 
     test('narrow adds ride totals before the pacing box grows past M', () => {
-        const l = layout(400, 880, few);
+        const l = layout(400, 950, few);
         expect(item(l, 'fields').groups[0]).toMatchObject({cols: 3, fields: [...few, ...totals]});
         expect(item(l, 'power').step).toBe('m');
     });
@@ -72,7 +73,7 @@ describe('rideLayout matches the v3 mockup', () => {
         // 400 × 1100: 13 rows
         const l = layout(400, 1100, few);
         expect(l.rows).toBe(14);
-        expect(summary(l)).toBe('l5 s2 4');
+        expect(summary(l)).toBe('l5 s2 3');
         expect(l.spare).toBe(0);
     });
 
@@ -87,16 +88,17 @@ describe('rideLayout matches the v3 mockup', () => {
     });
 
     test('narrow ride totals wait until every sensor field is shown', () => {
-        const l = layout(400, 640, many);
+        const l = layout(400, 760, many);
         expect(item(l, 'fields').groups[0].fields.some(f => totals.includes(f))).toBe(false);
     });
 
-    test('wide keeps context and power together, with metrics above the profile', () => {
+    test('wide keeps context, trainer and power together, with metrics above the profile', () => {
         const l = layout(800, 700, few);
         expect(l.wide).toBe(true);
         expect(l.items.map(i => [i.key, i.col, i.row, i.span])).toEqual([
-            ['context', 1, 1, 2],
-            ['power', 1, 3, 6],
+            ['context', 1, 1, 3],
+            ['trainer', 1, 4, 1],
+            ['power', 1, 5, 4],
             ['fields', 2, 1, 6],
             ['profile', 2, 7, 2],
         ]);
@@ -107,8 +109,9 @@ describe('rideLayout matches the v3 mockup', () => {
         for(const [w, h] of [[800, 700], [1024, 768], [1440, 900], [1920, 1080]]) {
             const l = layout(w, h, few);
             const p = item(l, 'power');
-            expect(p.row + p.span - 1).toBe(Math.min(l.rows, item(l, 'context').span + p.span));
-            expect([2, 3]).toContain(item(l, 'context').span);
+            expect(p.row + p.span - 1).toBe(Math.min(l.rows, item(l, 'context').span + 1 + p.span));
+            expect([3, 4]).toContain(item(l, 'context').span);
+            expect(item(l, 'trainer').row).toBe(item(l, 'context').span + 1);
         }
     });
 
@@ -124,25 +127,25 @@ describe('rideLayout matches the v3 mockup', () => {
 describe('rideLayout edge cases', () => {
     test('no sensor fields: the ride totals still show', () => {
         const l = layout(400, 880, []);
-        expect(summary(l)).toBe('m4 s2 2');
-        expect(item(l, 'fields').groups[0].fields).toEqual(totals);
-        expect(summary(rideLayout({...box(400, 880), primary: [], secondary: []}))).toBe('l5 - 3');
+        expect(summary(l)).toBe('m4 s1 2');
+        expect(item(l, 'fields').groups[0].fields).toEqual(totals.slice(0, 3));
+        expect(summary(rideLayout({...box(400, 880), primary: [], secondary: []}))).toBe('l5 - 2');
     });
 
     test('free ride: elapsed instead of interval, no up next and no profile', () => {
         const n = layout(400, 880, few, 'free');
-        expect(n.items.map(i => i.key)).toEqual(['context', 'power', 'fields']);
+        expect(n.items.map(i => i.key)).toEqual(['context', 'trainer', 'power', 'fields']);
         expect(item(n, 'power').step).toBe('l');
 
         const w = layout(1440, 900, few, 'free');
-        expect(w.items.map(i => i.key)).toEqual(['context', 'power', 'fields']);
+        expect(w.items.map(i => i.key)).toEqual(['context', 'trainer', 'power', 'fields']);
         expect(item(w, 'fields').row).toBe(1);
     });
 
     test('fields are dropped by rows before the pacing box goes below S', () => {
         const l = layout(400, 640, many);
-        expect(summary(l)).toBe('s3 s1 1');
-        expect(item(l, 'fields').groups[0].fields).toEqual(many.slice(0, 3));
+        expect(summary(l)).toBe('s3 - 1');
+        expect(item(l, 'fields')).toBeUndefined();
     });
 
     test.each([400, 560, 700, 800, 1024, 1440, 1920])('nothing runs past the last row at %i px wide', (w) => {
@@ -159,8 +162,8 @@ describe('rideLayout edge cases', () => {
     test('a short narrow workout drops the profile instead of running into the controls', () => {
         // 400 × 500: 368 px, five rows
         const l = layout(400, 500, few);
-        expect(l.rows).toBe(6);
-        expect(l.unit).toBe(64);
+        expect(l.rows).toBe(minRows);
+        expect(l.unit).toBe(54);   // seven rows do not fit at 64 px
         expect(summary(l)).toBe('s3 - -');
     });
 
@@ -192,17 +195,18 @@ describe('rideLayout strip (short, wide window)', () => {
         rideLayout({...stripBox(w, h), kind, primary, secondary: totals, strip: true});
     const keys = (l) => l.items.map(i => [i.key, i.col, i.row, i.span]);
 
-    test('workout: interval | pacing over the bar | fields | profile', () => {
+    test('workout: interval over the trainer bar | pacing | fields | profile', () => {
         const l = stripLayout(1366, 300, many);
         expect(l.strip).toBe(true);
         expect(l.columns).toHaveLength(4);
         expect(keys(l)).toEqual([
             ['context', 1, 1, 1],
-            ['power', 2, 1, 1],
-            ['fields', 3, 1, 1],
-            ['profile', 4, 1, 1],
+            ['trainer', 1, 2, 1],
+            ['power', 2, 1, 2],
+            ['fields', 3, 1, 2],
+            ['profile', 4, 1, 2],
         ]);
-        expect(item(l, 'power').step).toBe('s');
+        expect(item(l, 'power').step).toBe('m');
         expect(l.compact).toBe(false);
     });
 
@@ -221,7 +225,8 @@ describe('rideLayout strip (short, wide window)', () => {
     });
 
     test('a taller strip gets a bigger pacing box', () => {
-        expect(item(stripLayout(1920, 430, many), 'power').step).toBe('m');
+        expect(item(stripLayout(1920, 260, many), 'power').step).toBe('s');
+        expect(item(stripLayout(1920, 430, many), 'power').step).toBe('l');
     });
 
     test('fields spread evenly over the columns that fit', () => {
@@ -229,19 +234,20 @@ describe('rideLayout strip (short, wide window)', () => {
         expect(item(stripLayout(1920, 430, many.slice(0, 5)), 'fields').groups[0]).toMatchObject({cols: 3, rows: 3});
     });
 
-    test('free ride: elapsed | pacing over the bar | fields, no profile', () => {
+    test('free ride: elapsed over the trainer bar | pacing | fields, no profile', () => {
         const l = stripLayout(1512, 360, many, 'free');
         expect(l.columns).toHaveLength(3);
-        expect(keys(l).map(k => k[0])).toEqual(['context', 'power', 'fields']);
+        expect(keys(l).map(k => k[0])).toEqual(['context', 'trainer', 'power', 'fields']);
     });
 
     test('too short for the smallest pacing box: compact', () => {
-        expect(stripLayout(1366, 260, many).compact).toBe(true);
+        expect(stripLayout(1366, 260, many).compact).toBe(false);
+        expect(stripLayout(1366, 200, many).compact).toBe(true);
     });
 });
 
 test('strip without fields: the other columns share the room', () => {
     const l = rideLayout({width: 1278, height: 280, kind: 'workout', primary: [], secondary: [], strip: true});
     expect(l.columns).toHaveLength(3);
-    expect(l.items.map(i => [i.key, i.col])).toEqual([['context', 1], ['power', 2], ['profile', 3]]);
+    expect(l.items.map(i => [i.key, i.col])).toEqual([['context', 1], ['trainer', 1], ['power', 2], ['profile', 3]]);
 });

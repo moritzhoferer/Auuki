@@ -709,7 +709,7 @@ class RideGrid extends RideView {
         this.toggleAttribute('data-compact', layout.unit < 64 || Boolean(layout.compact));
         this.style.gridTemplateColumns = layout.strip ?
             layout.columns.map(c => `minmax(0, ${c}fr)`).join(' ') : '';
-        this.style.gridTemplateRows = layout.strip ? 'minmax(0, 1fr)' : '';
+        this.style.gridTemplateRows = layout.strip ? 'minmax(0, 1fr) var(--unit)' : '';
         for(const section of this.children) {
             const item = layout.items.find(item => item.key === section.dataset.tile);
             section.hidden = !item;
