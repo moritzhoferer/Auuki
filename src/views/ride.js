@@ -85,7 +85,7 @@ class RideView extends UIView {
 //
 class IntervalBlock extends RideView {
     props() {
-        return ['workout', 'intervalIndex', 'stepIndex', 'lapTime', 'watchStatus', 'workoutStatus'];
+        return ['workout', 'intervalIndex', 'stepIndex', 'lapTime', 'watchStatus', 'workoutStatus', 'ftp'];
     }
     config() {
         this.$label     = this.querySelector('.rp-interval--label');
@@ -94,7 +94,7 @@ class IntervalBlock extends RideView {
         this.$progress  = this.querySelector('.rp-interval--progress-bar');
     }
     render() {
-        const { workout, intervalIndex = 0, stepIndex = 0, lapTime = 0, watchStatus } = this.data;
+        const { workout, intervalIndex = 0, stepIndex = 0, lapTime = 0, watchStatus, ftp = 0 } = this.data;
         const interval  = workout?.intervals?.[intervalIndex];
         const step      = interval?.steps?.[stepIndex];
         const isRunning = !equals(watchStatus ?? 'stopped', 'stopped');
@@ -102,7 +102,7 @@ class IntervalBlock extends RideView {
         const remaining = isRunning ? lapTime : duration;
         const elapsed   = Math.min(duration, Math.max(0, duration - remaining));
 
-        this.$label.textContent     = stepLabel(step) || stepLabel(interval?.steps?.[0]);
+        this.$label.textContent     = stepLabel(step, ftp) || stepLabel(interval?.steps?.[0], ftp);
         this.$elapsed.textContent   = duration > 0 ? `${clock(elapsed)} / ${clock(duration)}` : '';
         this.$countdown.textContent = clock(remaining);
         this.$progress.style.width  = duration > 0 ? `${100 * elapsed / duration}%` : '0%';
@@ -299,7 +299,7 @@ class NextInterval extends RideView {
             this.$duration.textContent = '';
             this.$target.textContent   = '';
         } else {
-            this.$label.textContent    = stepLabel(next.steps?.[0]);
+            this.$label.textContent    = stepLabel(next.steps?.[0], ftp);
             this.$duration.textContent = clock(next.duration ?? 0);
             this.$target.textContent   = intervalTarget(next, ftp, intensity);
             // the secondary target, smaller: 135–145 W · 100–110 rpm

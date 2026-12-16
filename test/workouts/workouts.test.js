@@ -64,7 +64,9 @@ test('Free Ride Transition Check gives ERG three complete handovers', () => {
     const steps = intervals.flatMap(interval => interval.steps);
     const freeSteps = steps.map((step, index) => isFreeStep(step) ? index : -1).filter(index => index >= 0);
 
-    expect(steps.reduce((total, step) => total + step.duration, 0)).toBe(12 * 60 + 30);
+    // no warm-up or cool-down: three rounds of 90 s ERG and one free minute
+    expect(steps.reduce((total, step) => total + step.duration, 0)).toBe(7 * 60 + 30);
+    expect(steps.map(step => isFreeStep(step))).toEqual([false, true, false, true, false, true]);
     expect(freeSteps.map(index => steps[index].duration)).toEqual([60, 60, 60]);
     for(const index of freeSteps) {
         expect(steps[index].slope).toBeUndefined();
