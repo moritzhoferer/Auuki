@@ -486,17 +486,15 @@ let workouts = [
     <author>Auuki</author>
     <name>Free Ride Transition Check</name>
     <category>Technique</category>
-    <description>Start in ERG. After an easy warm-up, ride three rounds of 90 seconds in Zone 2 and one minute at your own pace. During the handover cue, choose a gear and hold your cadence steady until the free minute starts. Then aim for mid-Zone 3 (about 81% of FTP). Check that ERG returns after each free minute.</description>
+    <description>Start in ERG. Ride three rounds of 90 seconds in Zone 2 and one minute at your own pace. During the handover cue, choose a gear and hold your cadence steady until the free minute starts. Then aim for mid-Zone 3, about 81% of FTP. Check that ERG returns after each free minute.</description>
     <sportType>bike</sportType>
     <workout>
-        <Warmup Duration="180" PowerLow="0.45" PowerHigh="0.60"/>
         <SteadyState Duration="90" Power="0.65"/>
         <FreeRide Duration="60"><textevent timeoffset="0" message="Free 1 of 3: aim for 81% of FTP"/></FreeRide>
         <SteadyState Duration="90" Power="0.65"/>
         <FreeRide Duration="60"><textevent timeoffset="0" message="Free 2 of 3: aim for 81% of FTP"/></FreeRide>
         <SteadyState Duration="90" Power="0.65"/>
         <FreeRide Duration="60"><textevent timeoffset="0" message="Free 3 of 3: aim for 81% of FTP"/></FreeRide>
-        <Cooldown Duration="120" PowerLow="0.60" PowerHigh="0.45"/>
     </workout>
 </workout_file>`,
 `<workout_file>

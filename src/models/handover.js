@@ -5,7 +5,11 @@
 //
 //   −15 s  ERG still holds the step's power: choose your gear (shifting costs nothing)
 //    −8 s  slope at which the current power at the current speed stays the same
-//    −4 s  one correction, only if power is off by more than ±10 % (about one gear)
+//    −4 s  a correction, only if power is off by more than ±10 % (about one gear): from the
+//          power and cadence on the known slope, the gear the rider is in, and the slope at
+//          which the ERG power holds at the ERG cadence in that gear
+//    −1 s  the same check again, on the corrected slope: what the trainer's road differs from
+//          the app's, it takes out
 //     0 s  nothing changes: the rider sets the pace with legs and gears
 //
 // The lead-in is app behaviour over the end of the step before, not a workout interval.
@@ -17,7 +21,7 @@ import { windResistance } from '../physics.js';
 const leadIn = {
     gear:   15, // seconds before the free step: choose your gear
     steady:  8, // switch to the matched slope
-    check:   4, // one correction
+    checks: [4, 1], // corrections, only when power is off
 };
 
 // more than this off the expected power is about one full gear: correct once
@@ -37,6 +41,9 @@ const road = {
 const offsetLimits = {min: -5, max: 5};
 
 const slopeLimits = {min: -10, max: 20};
+
+// below this the rider is not pedalling steadily: no gear from it
+const minCadence = 30;
 
 // Step -> Bool, a step ERG cannot hold: no power target, or led by another measure
 function isFreeStep(step) {
@@ -65,6 +72,51 @@ function matchedSlope({power, speed: v, weight, offset = 0} = {}) {
     const air   = road.wind * v ** 3;
     const grade = ((power - air) / (v * mass * road.g) - road.crr) * 100 + offset;
     return clampSlope(grade);
+}
+
+// {power: W, grade: %, weight: kg} -> Number | null,
+// the speed (m/s) at which this power holds on this slope, the inverse of matchedSlope:
+// wind · v³ + mass · g · (grade + crr) · v = power, one positive root
+function roadSpeed({power, grade, weight} = {}) {
+    if(!(power > 0) || !Number.isFinite(grade)) return null;
+    const mass = (weight ?? 75) + road.equipment;
+    const f = (v) => road.wind * v ** 3 + mass * road.g * (grade / 100 + road.crr) * v - power;
+    let lo = 0, hi = 30;
+    if(f(hi) < 0) return null;
+    for(let i = 0; i < 50; i++) {
+        const mid = (lo + hi) / 2;
+        if(f(mid) < 0) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+}
+
+// {power: W, cadence: rpm, grade: %, weight: kg} -> Number | null,
+// the metres the trainer rolls per crank turn in the rider's gear, from power and cadence on
+// a slope the trainer rides. Many trainers report a speed made from power in ERG, not the
+// speed of the flywheel in the rider's gear: the gear comes from the slope instead.
+function development({power, cadence, grade, weight} = {}) {
+    if(!(cadence >= minCadence)) return null;
+    const v = roadSpeed({power, grade, weight});
+    return exists(v) && v > 0 ? v / (cadence / 60) : null;
+}
+
+// {power: W, cadence: rpm, development: m, weight: kg} -> Number | null,
+// the slope (%) at which this power at this cadence in this gear stays the same
+function gearSlope({power, cadence, development: metres, weight} = {}) {
+    if(!(cadence >= minCadence) || !(metres > 0)) return null;
+    return matchedSlope({power, speed: metres * cadence / 60, weight});
+}
+
+// [W] -> Number, the power the last seconds settle at. A trainer eases into a new slope over a
+// few seconds: while the steps shrink, the rest of the way is extrapolated (a geometric
+// approach, at most three times the last step).
+function settledPower(powers = []) {
+    const [a, b, c] = powers.slice(-3);
+    if(!exists(c)) return powers.at(-1);
+    const d1 = b - a, d2 = c - b;
+    if(d1 === 0 || Math.sign(d1) !== Math.sign(d2) || Math.abs(d2) >= Math.abs(d1)) return c;
+    const ratio = Math.min(d2 / d1, 0.75);
+    return c + d2 * ratio / (1 - ratio);
 }
 
 // measured and expected watts -> Bool
@@ -126,6 +178,10 @@ export {
     clampSlope,
     needsCorrection,
     slopeCorrection,
+    roadSpeed,
+    development,
+    settledPower,
+    gearSlope,
     handoverText,
     freeSteps,
     restoreOffset,

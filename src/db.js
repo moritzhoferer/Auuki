@@ -397,11 +397,15 @@ xf.reg('ui:cadence-target-set', (cadenceTarget, db) => {
 xf.reg('ui:resistance-target-set', (resistanceTarget, db) => {
     db.resistanceTarget = models.resistanceTarget.set(resistanceTarget);
 });
+// − and + are the rider's choice: kept for the next ride (workouts, courses and the
+// free-step handover set targets too, those are not kept)
 xf.reg('ui:resistance-target-inc', (_, db) => {
     db.resistanceTarget = models.resistanceTarget.inc(db.resistanceTarget);
+    models.resistanceTarget.backup(db.resistanceTarget);
 });
 xf.reg(`ui:resistance-target-dec`, (_, db) => {
     db.resistanceTarget = models.resistanceTarget.dec(db.resistanceTarget);
+    models.resistanceTarget.backup(db.resistanceTarget);
 });
 
 xf.reg('ui:slope-target-set', (slopeTarget, db) => {
@@ -409,9 +413,11 @@ xf.reg('ui:slope-target-set', (slopeTarget, db) => {
 });
 xf.reg('ui:slope-target-inc', (_, db) => {
     db.slopeTarget = models.slopeTarget.inc(db.slopeTarget);
+    models.slopeTarget.backup(db.slopeTarget);
 });
 xf.reg(`ui:slope-target-dec`, (_, db) => {
     db.slopeTarget = models.slopeTarget.dec(db.slopeTarget);
+    models.slopeTarget.backup(db.slopeTarget);
 });
 
 // Profile
@@ -504,6 +510,8 @@ xf.reg('app:start', async function(_, db) {
 
     db.powerTolerance = models.powerTolerance.set(models.powerTolerance.restore());
     db.mode = models.mode.set(models.mode.restore());
+    db.resistanceTarget = models.resistanceTarget.set(models.resistanceTarget.restore());
+    db.slopeTarget = models.slopeTarget.set(models.slopeTarget.restore());
     db.measurement = models.measurement.set(models.measurement.restore());
     db.tyre = models.tyre.set(models.tyre.restore());
     db.volume = models.volume.set(models.volume.restore());

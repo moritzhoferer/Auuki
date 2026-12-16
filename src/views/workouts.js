@@ -2,7 +2,7 @@ import { xf, equals, exists } from '../functions.js';
 import { isToday } from '../utils.js';
 import { UIView, icon, html, duration } from './ui.js';
 import { models } from '../models/models.js';
-import { workoutDuration, profileBlocks, intervalTarget, intervalRows, intervalColumns } from '../models/profile.js';
+import { workoutDuration, profileBlocks, intervalTarget, ftpWatts, intervalRows, intervalColumns } from '../models/profile.js';
 import { completion, todaysPlan } from '../models/plan.js';
 
 //
@@ -226,7 +226,7 @@ class WorkoutPreview extends UIView {
             ${profileSvg(workout, ftp, 'profile--large profile--interactive')}
             <p class="preview--first" aria-live="polite" ${readoutAttrs(this.columns)}></p>
             ${this.rows.length ? `<details class="preview--intervals"><summary>Intervals</summary>${intervalTable(this.rows, this.columns)}</details>` : ''}
-            ${workout?.meta?.description ? `<details class="preview--description"><summary>Description</summary><p>${html(workout.meta.description)}</p></details>` : ''}`;
+            ${workout?.meta?.description ? `<details class="preview--description"><summary>Description</summary><p>${html(ftpWatts(workout.meta.description, ftp))}</p></details>` : ''}`;
         this.$readout = this.querySelector('.preview--first');
         this.show(null);
     }

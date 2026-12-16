@@ -1004,6 +1004,8 @@ mode-menu { position: relative; flex: none; display: flex; }
 .mode-menu--tip { color: var(--muted); font-size: .8rem; }
 .mode-menu--item kbd { padding: 0 6px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); font: inherit; font-size: .75rem; }
 target-stepper { flex: 1; max-width: 420px; display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* the same − value + on the ready screen, to set the target before the start */
+target-stepper.stepper--ready { align-self: center; width: 100%; max-width: 320px; }
 .stepper--value { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 60px; line-height: 1.1; }
 .stepper--label { color: var(--muted); font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; }
 .stepper--reading { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }

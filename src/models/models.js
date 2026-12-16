@@ -278,11 +278,18 @@ class PowerTarget extends Target {
     }
 }
 
+// the rider's last resistance and slope are kept in the browser for the next ride
+function targetStorage(model, args, parse) {
+    if(!exists(args.storage)) return;
+    model.storage = new args.storage({key: model.prop, fallback: model.defaultValue(), parse});
+}
+
 class ResistanceTarget extends Target {
     postInit(args = {}) {
         this.min = existance(args.min, -100);
         this.max = existance(args.max, 100);
         this.step = existance(args.step, 5);
+        targetStorage(this, args, parseInt);
     }
     parse(value) { return parseInt(value); }
 }
@@ -292,6 +299,7 @@ class SlopeTarget extends Target {
         this.min = existance(args.min, -40);
         this.max = existance(args.max, 40);
         this.step = existance(args.step, 0.5);
+        targetStorage(this, args, parseFloat);
     }
     defaultIsValid(value) {
         const self = this;
@@ -758,8 +766,9 @@ function Session(args = {}) {
         db.intervalDuration = 0;
         db.stepDuration = 0;
 
-        db.resistanceTarget = 0;
-        db.slopeTarget = 0;
+        // the rider's own resistance and slope stay for the next ride
+        db.resistanceTarget = resistanceTarget.set(resistanceTarget.restore());
+        db.slopeTarget = slopeTarget.set(slopeTarget.restore());
         db.powerTarget = 0;
         db.position_lat = 0;
         db.position_long = 0;
@@ -1369,8 +1378,8 @@ const virtualState = new VirtualState();
 const speedState   = new SpeedState();
 
 const powerTarget = new PowerTarget({prop: 'powerTarget'});
-const resistanceTarget = new ResistanceTarget({prop: 'resistanceTarget'});
-const slopeTarget = new SlopeTarget({prop: 'slopeTarget'});
+const resistanceTarget = new ResistanceTarget({prop: 'resistanceTarget', storage: LocalStorageItem});
+const slopeTarget = new SlopeTarget({prop: 'slopeTarget', storage: LocalStorageItem});
 const cadenceTarget = new CadenceTarget({prop: 'cadenceTarget'});
 const mode = new Mode({prop: 'mode', storage: LocalStorageItem});
 

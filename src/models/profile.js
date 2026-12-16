@@ -77,11 +77,20 @@ function smooth(values = [], window = 10) {
 
 // Step -> String
 // the step's own text at its start, as written in the workout file
-function stepLabel(step = {}) {
+function stepLabel(step = {}, ftp = 0) {
     const messages = step?.messages ?? [];
     const message  = messages.find(m => (m.offset ?? 0) === 0);
     if(!exists(message) || empty(message.message ?? '')) return '';
-    return message.message.replace(/^[\s-]+/, '').trim();
+    return ftpWatts(message.message.replace(/^[\s-]+/, '').trim(), ftp);
+}
+
+// String, Int -> String
+// a share of FTP in workout text gets the rider's watts: "aim for 81% of FTP" ->
+// "aim for 81% of FTP (162 W)". Without an FTP, or with the watts already there, unchanged.
+function ftpWatts(text = '', ftp = 0) {
+    if(!(ftp > 0)) return text;
+    return text.replace(/(\d+(?:\.\d+)?)\s?%\s*(?:of\s+)?FTP\b(?!\s*\()/gi,
+        (match, percent) => `${match} (${Math.round(ftp * parseFloat(percent) / 100)} W)`);
 }
 
 // Interval, Int -> String
@@ -129,7 +138,7 @@ function intervalRows(workout, ftp = 0) {
             start,
             duration,
             values: targetTexts(step, ftp),
-            label:  stepLabel(step),
+            label:  stepLabel(step, ftp),
         };
         start += duration;
         return row;
@@ -149,6 +158,7 @@ export {
     profileBlocks,
     smooth,
     stepLabel,
+    ftpWatts,
     intervalTarget,
     intervalPercent,
     intervalRows,

@@ -1,5 +1,5 @@
 import {
-    workoutDuration, workoutPosition, stepIntensity, profileBlocks, smooth, stepLabel, intervalTarget,
+    workoutDuration, workoutPosition, stepIntensity, profileBlocks, smooth, stepLabel, ftpWatts, intervalTarget,
     intervalPercent, intervalRows, intervalColumns,
 } from '../../src/models/profile.js';
 
@@ -132,5 +132,24 @@ describe('interval columns', () => {
 
     test('no targets, no columns', () => {
         expect(keys({intervals: [{duration: 60, steps: [{duration: 60}]}]})).toEqual([]);
+    });
+});
+
+describe('FTP shares in workout text get watts', () => {
+    test('a share of FTP gets the rider watts', () => {
+        expect(ftpWatts('Free 1 of 3: aim for 81% of FTP', 200)).toBe('Free 1 of 3: aim for 81% of FTP (162 W)');
+        expect(ftpWatts('hold 95 % FTP, then 105% ftp', 250)).toBe('hold 95 % FTP (238 W), then 105% ftp (263 W)');
+    });
+
+    test('without FTP, or with watts already there: unchanged', () => {
+        expect(ftpWatts('aim for 81% of FTP', 0)).toBe('aim for 81% of FTP');
+        expect(ftpWatts('aim for 81% of FTP (160 W)', 200)).toBe('aim for 81% of FTP (160 W)');
+        expect(ftpWatts('90% effort', 200)).toBe('90% effort');
+    });
+
+    test('the interval rows show it', () => {
+        const step = {duration: 60, messages: [{offset: 0, message: 'aim for 81% of FTP'}]};
+        expect(stepLabel(step, 242)).toBe('aim for 81% of FTP (196 W)');
+        expect(stepLabel(step)).toBe('aim for 81% of FTP');
     });
 });
