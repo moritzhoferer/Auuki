@@ -3,7 +3,7 @@ import { models } from '../models/models.js';
 import Connectable from './connectable.js';
 import { webBle } from './web-ble.js';
 import { Device, Status, ControlMode, } from './enums.js';
-import { speedLogEnabled } from '../speed-log.js';
+import { trainerLogEnabled } from '../trainer-log.js';
 
 function ReactiveConnectable(args = {}) {
     // config
@@ -108,11 +108,11 @@ function ReactiveConnectable(args = {}) {
         xf.dispatch(`${getIdentifier()}:measures`, measures);
     }
 
-    const speedLog = speedLogEnabled();
+    const trainerLog = trainerLogEnabled();
 
     function onData(data) {
         detectMeasures(data);
-        if(speedLog && equals(deviceType, Device.controllable)) xf.dispatch(`${identifier}:data`, data);
+        if(trainerLog && equals(deviceType, Device.controllable)) xf.dispatch(`${identifier}:data`, data);
 
         if('wheelRevsPerSecond' in data && models.sources.isSource('speed', identifier)) {
             xf.dispatch(`speed`, data.wheelRevsPerSecond * models.tyre.circumference());
@@ -195,8 +195,10 @@ function ReactiveConnectable(args = {}) {
         return override ?? mode;
     }
 
+    // ble/userData.js keeps the weight; a trainer that takes user data (FE-C) gets it again
     function onUserWeight(x) {
         if(!connectable.isConnected()) return;
+        connectable.services?.trainer?.setUserData?.({});
     }
 
     function onPowerTarget(value) {

@@ -38,11 +38,11 @@ describe('free steps', () => {
 });
 
 describe('lead-in phases', () => {
-    test('15 to 9 s: the cue, 8 to 1 s: steady on the slope', () => {
-        expect(leadInPhase(20)).toBe('none');
-        expect(leadInPhase(15)).toBe('gear');
-        expect(leadInPhase(9)).toBe('gear');
-        expect(leadInPhase(8)).toBe('steady');
+    test('10 to 6 s: the cue, 5 to 1 s: steady on the slope', () => {
+        expect(leadInPhase(11)).toBe('none');
+        expect(leadInPhase(10)).toBe('gear');
+        expect(leadInPhase(6)).toBe('gear');
+        expect(leadInPhase(5)).toBe('steady');
         expect(leadInPhase(1)).toBe('steady');
         expect(leadInPhase(0)).toBe('none');
     });
@@ -179,22 +179,24 @@ describe('handover', () => {
         modes = []; cues = [];
         set({mode: 'erg', weight: 75, power1s: 200, cadence: 0, slopeTarget: 0, sources: {}});
         xf.dispatch('ble:controllable:disconnected');
+        // stopping and disconnecting keep the trainer's gear and road: a fresh trainer each test
+        localStorage.clear();
         xf.dispatch('ble:controllable:connected', 'trainer-a');
         xf.dispatch('ble:controllable:speed', 30 / 3.6);
     });
 
-    test('ERG holds until −8 s, then the matched slope; the free step changes nothing', () => {
+    test('ERG holds until −5 s, then the matched slope; the free step changes nothing', () => {
         xf.dispatch('handover:step', {step: {duration: 300, power: 0.8}, next: {duration: 1200, power: 0}});
-        ride(20, 9);
+        ride(20, 6);
         expect(modes).toEqual([]);
-        expect(cues.at(-1)).toEqual({phase: 'gear', seconds: 9});
+        expect(cues.at(-1)).toEqual({phase: 'gear', seconds: 6});
 
-        ride(8, 8);
+        ride(5, 5);
         expect(modes).toEqual(['sim']);
         expect(slopes.at(-1)).toBe(matchedSlope({power: 200, speed: 30 / 3.6, weight: 75}));
-        expect(cues.at(-1)).toEqual({phase: 'steady', seconds: 8});
+        expect(cues.at(-1)).toEqual({phase: 'steady', seconds: 5});
 
-        ride(7, 1);
+        ride(4, 1);
         const count = slopes.length;
         xf.dispatch('handover:step', {step: {duration: 1200, power: 0}, next: {duration: 600, power: 0.5}});
         expect(modes).toEqual(['sim']);
@@ -204,20 +206,20 @@ describe('handover', () => {
 
     test('within ±10 % at −4 s: no correction', () => {
         xf.dispatch('handover:step', {step: {duration: 300, power: 0.8}, next: {duration: 1200, power: 0}});
-        ride(10, 8);
-        ride(7, 1, 210);
+        ride(10, 5);
+        ride(4, 1, 210);
         expect(slopes.length).toBe(1);
     });
 
-    test('no gear yet, off by more than 10 %: corrections at −4 and −1 s', () => {
+    test('no gear yet, off by more than 10 %: corrections at −3 and −1 s', () => {
         xf.dispatch('handover:step', {step: {duration: 300, power: 0.8}, next: {duration: 1200, power: 0}});
-        ride(10, 8);
-        ride(7, 5, 250);
-        expect(slopes.length).toBe(1);
+        ride(10, 5);
         ride(4, 4, 250);
+        expect(slopes.length).toBe(1);
+        ride(3, 3, 250);
         expect(slopes.length).toBe(2);
         expect(slopes[1]).toBeLessThan(slopes[0]);
-        ride(3, 2, 250);
+        ride(2, 2, 250);
         expect(slopes.length).toBe(2);
         ride(1, 1, 250);
         expect(slopes.length).toBe(3);
@@ -228,18 +230,18 @@ describe('handover', () => {
         // the trainer's road gives 40 W more than the app's at the speed it reports
         const trainer = (slope) => roadPower(slope, 30) + 40;
         xf.dispatch('handover:step', {step: {duration: 300, power: 0.8}, next: {duration: 1200, power: 0}});
-        ride(10, 8);
-        ride(7, 1, trainer);
+        ride(10, 5);
+        ride(4, 1, trainer);
         expect(slopes.length).toBe(2);
         expect(Math.abs(trainer(slopes.at(-1)) - 200)).toBeLessThan(20);
     });
 
     test('the rider sets the slope in the lead-in: no correction over it', () => {
         xf.dispatch('handover:step', {step: {duration: 300, power: 0.8}, next: {duration: 1200, power: 0}});
-        ride(10, 8);
+        ride(10, 5);
         xf.dispatch('ui:slope-target-inc');
         const count = slopes.length;
-        ride(7, 1, 260);
+        ride(4, 1, 260);
         expect(slopes.length).toBe(count);
     });
 
@@ -271,9 +273,9 @@ describe('handover', () => {
     test('speed that appears late does not turn a flat fallback into a correction', () => {
         xf.dispatch('ble:controllable:speed', 0);
         xf.dispatch('handover:step', {step: {duration: 60, power: 0.8}, next: {duration: 30, power: 0}});
-        ride(8, 8);
+        ride(5, 5);
         xf.dispatch('ble:controllable:speed', 30 / 3.6);
-        ride(7, 1, 250);
+        ride(4, 1, 250);
         expect(slopes).toEqual([0]);
     });
 
@@ -284,20 +286,20 @@ describe('handover', () => {
         xf.dispatch('ble:controllable:speed', 33 / 3.6);
         set({cadence: 84});
         xf.dispatch('handover:step', {step: {duration: 90, power: 0.65}, next: {duration: 60, power: 0}});
-        ride(10, 9, 192);
-        ride(8, 8, 192);
+        ride(10, 6, 192);
+        ride(5, 5, 192);
         const flat = slopes.at(-1);
         expect(Math.abs(flat)).toBeLessThan(1);
 
         // the rider spins out: high cadence, little power on that slope in that gear
         set({cadence: 116});
-        ride(7, 4, roadPower(flat, wheel(116)));
+        ride(4, 3, roadPower(flat, wheel(116)));
         const corrected = slopes.at(-1);
         expect(slopes.length).toBe(2);
         expect(corrected).toBeGreaterThan(3.5);
         // back at 84 rpm on it, the ERG power again: no second correction
         set({cadence: 84});
-        ride(3, 1, (slope) => roadPower(slope, wheel(84)));
+        ride(2, 1, (slope) => roadPower(slope, wheel(84)));
         expect(slopes.length).toBe(2);
         expect(Math.abs(roadPower(corrected, wheel(84)) - 192)).toBeLessThan(10);
     });
@@ -314,10 +316,10 @@ describe('handover', () => {
         xf.dispatch('ble:controllable:speed', 0);
         set({cadence: 84});
         xf.dispatch('handover:step', {step: {duration: 90, power: 0.65}, next: {duration: 60, power: 0}});
-        ride(8, 8, 192);
+        ride(5, 5, 192);
         expect(slopes).toEqual([0]);
         set({cadence: 116});
-        ride(7, 4, roadPower(0, light * 116 / 60 * 3.6));
+        ride(4, 3, roadPower(0, light * 116 / 60 * 3.6));
         expect(slopes.length).toBe(2);
         expect(slopes[1]).toBeGreaterThan(3);
     });
@@ -357,8 +359,8 @@ describe('handover', () => {
         xf.dispatch('ble:controllable:speed', 31 / 3.6);   // made from power: ignored
         set({cadence: 88});
         xf.dispatch('handover:step', {step: {duration: 90, power: 0.65}, next: {duration: 60, power: 0}});
-        ride(10, 9, 194);
-        ride(8, 8, 194);
+        ride(10, 6, 194);
+        ride(5, 5, 194);
         expect(modes).toEqual(['sim']);
         const slope = slopes.at(-1);
         expect(slope).toBe(matchedSlope({power: 194, speed: wheelKmh(88) / 3.6, weight: 75}));
@@ -366,7 +368,7 @@ describe('handover', () => {
         expect(slope).toBeCloseTo(2.2, 1);
         expect(Math.abs(roadPower(slope, wheelKmh(88)) - 194)).toBeLessThan(194 * 0.03);
         // whatever the trainer does while it settles: the slope stays
-        ride(7, 1, 130);
+        ride(4, 1, 130);
         expect(slopes).toEqual([slope]);
     });
 
@@ -375,22 +377,22 @@ describe('handover', () => {
         rideFree(20, 90, 3.1);
         xf.dispatch('handover:step', {step: {duration: 90, power: 0.65}, next: {duration: 60, power: 0}});
         set({cadence: 88});
-        ride(20, 8, 194);
+        ride(20, 5, 194);
         expect(Math.abs(roadPower(slopes.at(-1), wheelKmh(88)) - 194)).toBeLessThan(194 * 0.03);
     });
 
     test('a trainer that says its speed is the flywheel (FE-C): that speed, every gear', () => {
-        // the speed log of 2026-12-17: 120 W in ERG, the FE-C speed follows each shift
+        // the trainer log of 2026-12-17: 120 W in ERG, the FE-C speed follows each shift
         xf.dispatch('ble:controllable:speedReal', true);
         for(const [kmh, rpm] of [[19.5, 60], [27.6, 69], [37.3, 71]]) {
             slopes = []; modes = [];
             xf.dispatch('ble:controllable:speed', kmh / 3.6);
             set({cadence: rpm});
             xf.dispatch('handover:step', {step: {duration: 90, power: 0.5}, next: {duration: 60, power: 0}});
-            ride(8, 8, 120);
+            ride(5, 5, 120);
             expect(slopes).toEqual([matchedSlope({power: 120, speed: kmh / 3.6, weight: 75})]);
             // straight to it, no correction after
-            ride(7, 1, 90);
+            ride(4, 1, 90);
             expect(slopes.length).toBe(1);
             xf.dispatch('watch:stopped');
         }
@@ -407,21 +409,58 @@ describe('handover', () => {
         xf.dispatch('ble:controllable:disconnected');
         xf.dispatch('ble:controllable:connected', 'trainer-a');
         xf.dispatch('handover:step', {step: {duration: 90, power: 0.65}, next: {duration: 60, power: 0}});
-        ride(8, 8, 194);
+        ride(5, 5, 194);
         expect(slopes.at(-1)).toBe(matchedSlope({power: 194, speed: wheelKmh(88) / 3.6, weight: 75}));
+    });
+
+    test('the trainer road is learned on a slope and the switch matches it', () => {
+        // the FE-C trainer of 2026-12-17 rode half the air drag it was sent
+        const halfAir = (slope, kmh) => {
+            const v = kmh / 3.6;
+            return v * (75 + road.equipment) * road.g * (road.crr + slope / 100) + road.wind / 2 * v ** 3;
+        };
+        const roads = [];
+        xf.sub('handover:road', x => roads.push(x));
+        xf.dispatch('ble:controllable:speedReal', true);
+        set({mode: 'sim', cadence: 90});
+        // free riding on three slopes at changing speeds, a minute or so on each
+        for(const slope of [2.6, 1.1, -0.2]) {
+            xf.dispatch('ui:slope-target-set', slope);
+            for(const kmh of [18, 22, 26, 30, 34]) {
+                xf.dispatch('ble:controllable:speed', kmh / 3.6);
+                for(let s = 0; s < 12; s++) {
+                    set({power1s: halfAir(slope, kmh)});
+                    xf.dispatch('watch:elapsed', 0);
+                }
+            }
+        }
+        set({mode: 'erg'});
+        const learned = roads.at(-1);
+        expect(learned.wind).toBeCloseTo(road.wind / 2, 2);
+
+        // the switch at 21.4 km/h, 130 W: the slope where this trainer gives 130 W
+        slopes = [];
+        xf.dispatch('ble:controllable:speed', 21.4 / 3.6);
+        xf.dispatch('handover:step', {step: {duration: 90, power: 0.5}, next: {duration: 60, power: 0}});
+        ride(5, 5, 130);
+        expect(Math.abs(halfAir(slopes.at(-1), 21.4) - 130)).toBeLessThan(130 * 0.03);
+        // the road the app sends would have been about half a percent too light
+        expect(slopes.at(-1) - matchedSlope({power: 130, speed: 21.4 / 3.6, weight: 75})).toBeGreaterThan(0.3);
+        // kept for the trainer
+        expect(localStorage.getItem('trainerRoad:trainer-a')).not.toBeNull();
     });
 
     test('a wheel speed sensor is the wheel speed', () => {
         set({sources: {virtualState: 'speed'}, speed: 22 / 3.6, cadence: 88});
         xf.dispatch('handover:step', {step: {duration: 90, power: 0.65}, next: {duration: 60, power: 0}});
-        ride(8, 8, 194);
+        ride(5, 5, 194);
         expect(slopes.at(-1)).toBe(matchedSlope({power: 194, speed: 22 / 3.6, weight: 75}));
     });
 
     test('a short step before: switch at once, no correction', () => {
-        xf.dispatch('handover:step', {step: {duration: 7, power: 0.8}, next: {duration: 300, power: 0}});
+        xf.dispatch('handover:step', {step: {duration: 4, power: 0.8}, next: {duration: 300, power: 0}});
         expect(modes).toEqual(['sim']);
-        ride(6, 1, 260);
+        ride(3, 1, 260);
         expect(slopes.length).toBe(1);
     });
 

@@ -3,8 +3,8 @@
 // another measure) has nothing for ERG to hold. The trainer hands over to slope mode before
 // the step, so the free step starts where the rider is, in the gear they ride:
 //
-//   −15 s  ERG still holds the step's power: the free step is coming, keep your gear
-//    −8 s  straight to the slope at which the ERG power holds at the wheel speed: the
+//   −10 s  ERG still holds the step's power: the free step is coming, keep your gear
+//    −5 s  straight to the slope at which the ERG power holds at the wheel speed: the
 //          resistance stays the same, nothing to spin out into, no ramp after it
 //     0 s  nothing changes: the rider sets the pace with legs and gears
 //
@@ -16,7 +16,7 @@
 // per trainer for the next ride. A wheel speed sensor, when connected, is the wheel speed.
 //
 // Only without any gear (a new trainer, no cadence) does the trainer start on the matched
-// slope at its own speed and correct once at −4 or −1 s from power and cadence.
+// slope at its own speed and correct once at −3 or −1 s from power and cadence.
 //
 // The lead-in is app behaviour over the end of the step before, not a workout interval.
 //
@@ -25,9 +25,9 @@ import { exists } from '../functions.js';
 import { windResistance } from '../physics.js';
 
 const leadIn = {
-    gear:   15, // seconds before the free step: the cue, keep your gear
-    steady:  8, // switch to the matched slope
-    checks: [4, 1], // corrections, only without a gear and only when power is off
+    gear:   10, // seconds before the free step: the cue, keep your gear
+    steady:  5, // switch to the matched slope
+    checks: [3, 1], // corrections, only without a wheel speed and only when power is off
 };
 
 // more than this off the expected power is about one full gear: correct once
@@ -37,7 +37,7 @@ const correctionThreshold = 0.10;
 const road = {
     crr:       0.004, // rolling resistance
     wind:      windResistance, // kg/m, ½ · air density · CdA, as the virtual speed
-    equipment: 10,    // kg, bike and kit on top of the rider's weight
+    equipment: 8,     // kg, the bike weight the trainer gets (ble/userData.js)
     g:         9.81,
 };
 
@@ -71,24 +71,27 @@ const round1 = (x) => Math.round(x * 10) / 10;
 const clamp = (min, max, x) => Math.min(max, Math.max(min, x));
 const clampSlope = (grade) => round1(clamp(slopeLimits.min, slopeLimits.max, grade));
 
-// {power: W, speed: m/s, weight: kg} -> Number | null,
-// the slope (%) at which this power at this speed stays the same.
+// the trainer's own road when it was learned (models/trainer-road.js), else the one it is sent
+const sentRoad = {crr: road.crr, wind: road.wind};
+
+// {power: W, speed: m/s, weight: kg, trainer: {crr, wind}} -> Number | null,
+// the slope (%) at which this power at this speed stays the same on the trainer's road.
 // null without speed or power: the caller falls back to a flat road.
-function matchedSlope({power, speed: v, weight} = {}) {
+function matchedSlope({power, speed: v, weight, trainer = sentRoad} = {}) {
     if(!(v > 1) || !(power > 0)) return null;
     const mass  = (weight ?? 75) + road.equipment;
-    const air   = road.wind * v ** 3;
-    const grade = ((power - air) / (v * mass * road.g) - road.crr) * 100;
+    const air   = trainer.wind * v ** 3;
+    const grade = ((power - air) / (v * mass * road.g) - trainer.crr) * 100;
     return clampSlope(grade);
 }
 
-// {power: W, grade: %, weight: kg} -> Number | null,
+// {power: W, grade: %, weight: kg, trainer: {crr, wind}} -> Number | null,
 // the speed (m/s) at which this power holds on this slope, the inverse of matchedSlope:
 // wind · v³ + mass · g · (grade + crr) · v = power, one positive root
-function roadSpeed({power, grade, weight} = {}) {
+function roadSpeed({power, grade, weight, trainer = sentRoad} = {}) {
     if(!(power > 0) || !Number.isFinite(grade)) return null;
     const mass = (weight ?? 75) + road.equipment;
-    const f = (v) => road.wind * v ** 3 + mass * road.g * (grade / 100 + road.crr) * v - power;
+    const f = (v) => trainer.wind * v ** 3 + mass * road.g * (grade / 100 + trainer.crr) * v - power;
     let lo = 0, hi = 30;
     if(f(hi) < 0) return null;
     for(let i = 0; i < 50; i++) {
@@ -102,17 +105,17 @@ function roadSpeed({power, grade, weight} = {}) {
 // the metres the trainer rolls per crank turn in the rider's gear, from power and cadence on
 // a slope the trainer rides. Many trainers report a speed made from power in ERG, not the
 // speed of the flywheel in the rider's gear: the gear comes from the slope instead.
-function development({power, cadence, grade, weight} = {}) {
+function development({power, cadence, grade, weight, trainer} = {}) {
     if(!(cadence >= minCadence)) return null;
-    const v = roadSpeed({power, grade, weight});
+    const v = roadSpeed({power, grade, weight, trainer});
     return exists(v) && v > 0 ? v / (cadence / 60) : null;
 }
 
 // {power: W, cadence: rpm, development: m, weight: kg} -> Number | null,
 // the slope (%) at which this power at this cadence in this gear stays the same
-function gearSlope({power, cadence, development: metres, weight} = {}) {
+function gearSlope({power, cadence, development: metres, weight, trainer} = {}) {
     if(!(cadence >= minCadence) || !(metres > 0)) return null;
-    return matchedSlope({power, speed: metres * cadence / 60, weight});
+    return matchedSlope({power, speed: metres * cadence / 60, weight, trainer});
 }
 
 // {gear: m, cadence: rpm} -> Number | null, the wheel speed (m/s) in this gear at this cadence
@@ -126,11 +129,11 @@ const isGear = (metres) => metres >= gearLimits.min && metres <= gearLimits.max;
 // [{power, cadence, slope}] -> Number | null, the gear (metres per crank turn) the rider rides,
 // from the seconds on one slope once the trainer settled on it: the median, a shift or a
 // surge in between moves it little
-function learnedGear(samples = [], weight) {
+function learnedGear(samples = [], weight, trainer) {
     const settled = samples.slice(gearSettle);
     if(settled.length < gearSamples) return null;
     const gears = settled.slice(-gearSamples)
-        .map(({power, cadence, slope}) => development({power, cadence, grade: slope, weight}));
+        .map(({power, cadence, slope}) => development({power, cadence, grade: slope, weight, trainer}));
     if(!gears.every(isGear)) return null;
     const sorted = [...gears].sort((a, b) => a - b);
     const mid = sorted.length / 2;
@@ -205,6 +208,7 @@ export {
     leadIn,
     correctionThreshold,
     road,
+    sentRoad,
     isFreeStep,
     leadInPhase,
     matchedSlope,

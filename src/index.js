@@ -7,9 +7,9 @@ import './ble/obc/controls.js';
 import './watch.js';
 import './course.js';
 import './lock.js';
-import { startSpeedLog } from './speed-log.js';
+import { startTrainerLog } from './trainer-log.js';
 
-startSpeedLog();
+startTrainerLog();
 
 function startServiceWorker() {
     if('serviceWorker' in navigator) {

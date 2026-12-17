@@ -1,5 +1,5 @@
 import { equals, exists, first, expect, compose2, time, print, xf, } from '../functions.js';
-import { speedLogEnabled } from '../speed-log.js';
+import { trainerLogEnabled } from '../trainer-log.js';
 import { Characteristic } from './characteristic.js';
 import { Service, serviceToString, gattListToObject, } from './service.js';
 import FTMS from './ftms/ftms.js';
@@ -548,19 +548,19 @@ function Connectable(args = {}) {
             typeof navigator.bluetooth?.getDevices === 'function';
     }
 
-    // Speed-source log (speed-log.js): the trainer's Cycling Power measurements, for their
+    // Trainer log (trainer-log.js): the trainer's Cycling Power measurements, for their
     // wheel revolutions. Notifications only, never its control point, and only with the log on.
     async function setupWheelLog(hasPower) {
-        if(!hasPower || !speedLogEnabled()) return;
+        if(!hasPower || !trainerLogEnabled()) return;
         try {
             services['wheelLog'] = CPS({
                 service: getService(uuids.cyclingPower),
                 onData: (data) => xf.dispatch('ble:controllable:cps', data),
             });
             await services.wheelLog.setup();
-            print.log('ble: speedlog: reading the trainer power service');
+            print.log('ble: trainerlog: reading the trainer power service');
         } catch(e) {
-            print.warn(`ble: speedlog: no power service measurements: ${e}`);
+            print.warn(`ble: trainerlog: no power service measurements: ${e}`);
         }
     }
 
