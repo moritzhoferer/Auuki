@@ -1,7 +1,7 @@
 import { equals, exists, empty, xf } from './functions.js';
 import { models } from './models/models.js';
 import { EventType } from './activity/enums.js';
-import { cadenceRange } from './models/targets.js';
+import { cadenceRange, heartRateRange } from './models/targets.js';
 import { Handover } from './handover.js';
 import { isFreeStep } from './models/handover.js';
 import { stepRange, scaleRange, scaleWatts, clampIntensity, intensityLimits,
@@ -232,6 +232,7 @@ class Watch {
             this.restoredStep = true;
             const step = db.workout?.intervals?.[db.intervalIndex]?.steps?.[db.stepIndex];
             xf.dispatch('ui:cadence-target-range-set', cadenceRange(step));
+            xf.dispatch('ui:heart-rate-target-range-set', heartRateRange(step));
             xf.dispatch('workout:started');
         }
         if(self.isStarted()) {
@@ -493,6 +494,7 @@ function setStepTargets(db, restoredSlope) {
     if(exists(step.distance)) xf.dispatch('ui:distance-target-set', step.distance);
     xf.dispatch('ui:cadence-target-set', step.cadence ?? 0);
     xf.dispatch('ui:cadence-target-range-set', cadenceRange(step));
+    xf.dispatch('ui:heart-rate-target-range-set', heartRateRange(step));
 }
 
 // the step after this one, across intervals

@@ -3,7 +3,7 @@ import { rangeStatus, gaugePosition, hasRange, stepRange, scaleRange } from './r
 
 //
 // Secondary targets of a workout step: a range next to the power target that the
-// rider follows by feel. Today only cadence; the pacing box draws any kind with a
+// rider follows by feel: heart rate or cadence. The pacing box draws any kind with a
 // range the same way (see <pacing-box> in views/ride.js).
 //
 
@@ -15,9 +15,39 @@ const singleCadenceBand = 3;
 // rpm outside the range that still count as 'near'
 const cadenceTolerance = 5;
 
+// bpm outside the range that still count as 'near'
+const heartRateTolerance = 5;
+
 const kinds = {
-    cadence: {kind: 'cadence', unit: 'rpm', tolerance: cadenceTolerance},
+    heartRate: {kind: 'heartRate', unit: 'bpm', tolerance: heartRateTolerance},
+    cadence:   {kind: 'cadence',   unit: 'rpm', tolerance: cadenceTolerance},
 };
+
+// Step -> {low: Int, high: Int}, the heart rate range in bpm
+function heartRateRange(step = {}) {
+    if(exists(step.heartRateLow) && exists(step.heartRateHigh)) {
+        const low  = Math.round(Math.min(step.heartRateLow, step.heartRateHigh));
+        const high = Math.round(Math.max(step.heartRateLow, step.heartRateHigh));
+        return high > 0 ? {low, high} : {...noRange};
+    }
+    return {...noRange};
+}
+
+// the order the one secondary slot is filled in when a step has more than one
+const secondaryOrder = ['heartRate', 'cadence'];
+
+// {heartRate?: {low, high}, cadence?: {low, high}} -> String | ''
+// the kind the secondary slot shows: heart rate before cadence
+function secondaryKind(ranges = {}) {
+    return secondaryOrder.find(kind => hasRange(ranges[kind] ?? noRange)) ?? '';
+}
+
+// Step -> String, e.g. '112–135 bpm', '' without a secondary target
+function secondaryLabel(step = {}) {
+    const ranges = {heartRate: heartRateRange(step), cadence: cadenceRange(step)};
+    const kind   = secondaryKind(ranges);
+    return kind ? rangeLabel(ranges[kind], kinds[kind].unit) : '';
+}
 
 // Step -> {low: Int, high: Int}
 // ranges are kept as written, a single value gets the ±3 rpm band
@@ -105,7 +135,7 @@ function rangeLabel(range = noRange, unit = '') {
 // `primary`; without it the first of measureOrder the step has leads. The others
 // are secondary.
 //   power       powerLow / powerHigh or power (fractions of FTP or watts)
-//   heartRate   heartRateLow / heartRateHigh in bpm (no parser sets it yet)
+//   heartRate   heartRateLow / heartRateHigh in bpm (intervals.icu JSON)
 //   slope       slope in %
 //   cadence     cadenceLow / cadenceHigh or cadence in rpm
 //
@@ -130,12 +160,8 @@ function targetTexts(step = {}, ftp = 0, intensity = 100) {
         const range = scaleRange(stepRange(step, ftp), intensity);
         texts.power = `${range.low}–${range.high} W`;
     }
-    if(exists(step.heartRateLow) && exists(step.heartRateHigh)) {
-        texts.heartRate = rangeLabel({
-            low:  Math.round(Math.min(step.heartRateLow, step.heartRateHigh)),
-            high: Math.round(Math.max(step.heartRateLow, step.heartRateHigh)),
-        }, 'bpm');
-    }
+    const heartRate = rangeLabel(heartRateRange(step), 'bpm');
+    if(heartRate) texts.heartRate = heartRate;
     if(exists(step.slope)) texts.slope = `${Number(step.slope).toFixed(1)} %`;
     const cadence = rangeLabel(cadenceRange(step), 'rpm');
     if(cadence) texts.cadence = cadence;
@@ -176,8 +202,13 @@ export {
     noRange,
     singleCadenceBand,
     cadenceTolerance,
+    heartRateTolerance,
     kinds,
     cadenceRange,
+    heartRateRange,
+    secondaryOrder,
+    secondaryKind,
+    secondaryLabel,
     isSecondaryMeasurement,
     secondaryStatus,
     secondaryPosition,

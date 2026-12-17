@@ -10,6 +10,7 @@ import { uuid } from '../storage/uuid.js';
 
 import { workouts as workoutsFile }  from '../workouts/workouts.js';
 import { zwo } from '../workouts/zwo.js';
+import { intervalsIcu } from '../workouts/intervals-icu.js';
 import { fileHandler } from '../file.js';
 import { Model as Cycling } from '../physics.js';
 import { fit } from '../fit/fit.js';
@@ -537,18 +538,67 @@ class Workout extends Model {
             console.log(courseJS);
             return courseJS;
         }
+        // intervals.icu workout JSON (file download), named after the file
+        if(intervalsIcu.isWorkoutDoc(result)) {
+            return intervalsIcu.readToInterval(result, {name: intervalsIcu.nameFromFile(name)});
+        }
         return zwo.readToInterval(result);
     }
+    // The event's workout_doc keeps what the .zwo loses (power averaging, heart
+    // rate targets). The .zwo stays the reference: the JSON is used only when it
+    // reads and agrees with the .zwo (see intervalsIcu.mismatch), else the .zwo.
+    // Throws when neither can be read.
     fromIntervalsEvent(event) {
-        const workout = this.parse(atob(event.workout_file_base64));
+        const label = `planned workout '${event.name ?? event.id}'`;
+        let fromDoc, fromZwo;
+
+        if(intervalsIcu.isWorkoutDoc(event.workout_doc)) {
+            try {
+                fromDoc = intervalsIcu.readToInterval(event.workout_doc, {name: event.name});
+                if(!fromDoc.intervals.length) {
+                    console.warn(`${label}: the JSON has no steps it can ride, using the .zwo`);
+                    fromDoc = undefined;
+                }
+            } catch(e) {
+                console.warn(`${label}: could not read the JSON (${e.message}), using the .zwo`);
+                fromDoc = undefined;
+            }
+        }
+        if(event.workout_file_base64) {
+            try {
+                fromZwo = this.parse(atob(event.workout_file_base64));
+                if(!fromZwo?.intervals?.length) fromZwo = undefined;
+            } catch(e) {
+                console.warn(`${label}: could not read the .zwo (${e.message})`);
+                fromZwo = undefined;
+            }
+        }
+        if(exists(fromDoc) && exists(fromZwo)) {
+            const why = intervalsIcu.mismatch(fromDoc, fromZwo);
+            if(why) {
+                console.warn(`${label}: the JSON does not match the .zwo (${why}), using the .zwo`);
+                fromDoc = undefined;
+            }
+        }
+
+        const workout = fromDoc ?? fromZwo;
+        if(!exists(workout)) throw new Error(`${label}: neither the JSON nor the .zwo can be read`);
         workout.meta.planned = true;
         workout.meta.startDateLocal = event.start_date_local;
         workout.id = uuid();
         workout.intervals_id = event.id;
         return workout;
     }
+    // one workout that can't be read is left out, the rest of the plan still loads
     fromIntervalsResponse(response) {
-        return response.map(this.fromIntervalsEvent.bind(this));
+        return response.flatMap((event) => {
+            try {
+                return [this.fromIntervalsEvent(event)];
+            } catch(e) {
+                console.warn(e.message);
+                return [];
+            }
+        });
     }
     async readFromFile(file) {
         const result = await fileHandler.read(file);

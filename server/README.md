@@ -6,7 +6,7 @@ built PWA, so the app and the API share one origin and need no CORS.
 - **Riders**: a "Who's riding?" list, each with an optional 4–8 digit PIN. A signed
   session cookie remembers the rider on that device. Changing the PIN, or "Log out
   everywhere", ends the sessions on all other devices.
-- **Intervals.icu** with each rider's own API key: planned workouts (as .zwo), FTP
+- **Intervals.icu** with each rider's own API key: planned workouts (intervals.icu's workout JSON, .zwo as a fallback), FTP
   and weight, and activity upload.
 - **Garmin Connect** upload, FTP and weight through the unofficial
   [`garminconnect`](https://github.com/cyberjunky/python-garminconnect) package. The
@@ -92,7 +92,7 @@ All JSON. Errors are `{"error": {"message": CODE}}`.
 | `PUT /api/me/pin` `{pin, current?}` | Set or change the PIN; `current` is needed when one is set. Logs out every other device |
 | `DELETE /api/me/pin` `{current}` | Remove the PIN. Logs out every other device |
 | `PUT /api/me/intervals` `{apiKey, athleteId}` | Check the key and save it. Returns `{me, athlete:{ftp, weight}}` |
-| `GET /api/me/intervals/events?oldest&newest` | Planned workouts with `workout_file_base64` |
+| `GET /api/me/intervals/events?oldest&newest` | Planned workouts: `workout_doc` (intervals.icu's workout JSON, resolved to watts and bpm, without the athlete's settings) and `workout_file_base64` (.zwo, fallback) |
 | `DELETE /api/me/intervals` | Forget the key |
 | `POST /api/me/garmin` `{email, password}` | `{status: 'ok' \| 'mfa', me}` |
 | `POST /api/me/garmin/mfa` `{code}` | Finish an MFA login (within 5 min) |

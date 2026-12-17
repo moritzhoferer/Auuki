@@ -66,6 +66,7 @@ let db = {
     powerTargetRange: {low: 0, high: 0},
     // the step's secondary target, see models/targets.js
     cadenceTargetRange: {low: 0, high: 0},
+    heartRateTargetRange: {low: 0, high: 0},
     targetMeasurements: {}, // live cadence and HR, keyed by metric with the source that sent it
     // free steps in ERG (models/handover.js): the mode the trainer is driven in, when it is
     // not the rider's choice, and the lead-in cue
@@ -267,6 +268,7 @@ xf.reg('watch:stopped', (_, db) => {
     db.timeInRange = timeInRange.reset();
     db.powerTargetRange = {low: 0, high: 0};
     db.cadenceTargetRange = {low: 0, high: 0};
+    db.heartRateTargetRange = {low: 0, high: 0};
 });
 xf.reg('handover:mode', (mode, db) => { db.modeOverride = mode ?? null; });
 xf.reg('handover:cue', (cue, db) => {
@@ -278,6 +280,7 @@ xf.reg('ui:auto-finish-set', (value, db) => { db.autoFinish = Boolean(value); })
 xf.reg('workout:done', (_, db) => {
     db.powerTargetRange = {low: 0, high: 0};
     db.cadenceTargetRange = {low: 0, high: 0};
+    db.heartRateTargetRange = {low: 0, high: 0};
 });
 
 xf.reg('powerInZone', (powerInZone, db) => {
@@ -429,6 +432,9 @@ xf.reg('ui:power-target-range-set', (range, db) => {
 xf.reg('ui:cadence-target-range-set', (range, db) => {
     db.cadenceTargetRange = {low: range?.low ?? 0, high: range?.high ?? 0};
 });
+xf.reg('ui:heart-rate-target-range-set', (range, db) => {
+    db.heartRateTargetRange = {low: range?.low ?? 0, high: range?.high ?? 0};
+});
 xf.reg('ui:weight-set', (weight, db) => {
     db.weight = models.weight.set(weight);
 });
@@ -470,10 +476,14 @@ xf.reg('ui:workout:remove', (id, db) => {
 });
 xf.reg('ui:workout:upload', async function(files, db) {
     for(let file of Object.values(files)) {
-        const { result, name } = await models.workout.readFromFile(file);
-        const workout = models.workout.parse(result, name);
-        models.workouts.add(db.workouts, workout);
-        xf.dispatch('db:workouts', db);
+        try {
+            const { result, name } = await models.workout.readFromFile(file);
+            const workout = models.workout.parse(result, name);
+            models.workouts.add(db.workouts, workout);
+            xf.dispatch('db:workouts', db);
+        } catch(e) {
+            console.warn(`could not load workout ${file?.name}: ${e.message}`);
+        }
     }
 
 });

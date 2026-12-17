@@ -12,6 +12,13 @@ from app.main import create_app
 
 ZWO = b"<workout_file><workout><SteadyState Duration='60' PowerLow='0.5' PowerHigh='0.6'/></workout></workout_file>"
 KEY = "intervals-secret-key"
+# demo values; sportSettings and zoneTimes stand in for the athlete data intervals.icu adds
+DOC = {
+    "ftp": 250, "target": "POWER", "duration": 60, "description": "long",
+    "steps": [{"duration": 60, "power": {"start": 50, "end": 60, "units": "%ftp"},
+               "hr": {"start": 60, "end": 70, "units": "%hr"}, "_hr": {"start": 110, "end": 128}}],
+    "sportSettings": {"athlete_id": "i123", "max_hr": 190}, "zoneTimes": [], "locales": [],
+}
 
 
 class FakeIntervals:
@@ -30,8 +37,12 @@ class FakeIntervals:
             return httpx.Response(200, json=[
                 {"id": 1, "category": "WORKOUT", "name": "Sweet spot",
                  "start_date_local": "2026-11-23T00:00:00", "workout_filename": "Sweet_spot.zwo",
-                 "workout_file_base64": base64.b64encode(ZWO).decode(), "description": "long"},
+                 "workout_file_base64": base64.b64encode(ZWO).decode(), "description": "long",
+                 "workout_doc": DOC},
                 {"id": 2, "category": "WORKOUT", "name": "No file"},
+                {"id": 3, "category": "WORKOUT", "name": "Text only", "workout_doc": {"steps": []}},
+                {"id": 4, "category": "WORKOUT", "name": "Doc only",
+                 "workout_doc": {"steps": [{"duration": 60}]}},
             ])
         if path in ("/api/v1/athlete/i123", "/api/v1/athlete/0"):
             return httpx.Response(200, json={
@@ -402,18 +413,29 @@ def test_garmin_body_settings_shapes():
     assert body_settings(None, None) == {"ftp": 0, "weight": 0.0}
 
 
-def test_events_keep_only_workouts_with_a_file(tmp_path):
+def test_events_keep_only_workouts_with_a_file_or_steps(tmp_path):
     fake = FakeIntervals()
     client = make_client(tmp_path, intervals=fake)
     rider(client)
     with_intervals(client)
     events = client.get("/api/me/intervals/events?oldest=2026-11-23&newest=2026-11-29").json()
-    assert len(events) == 1
+    assert [e["id"] for e in events] == [1, 4]
     assert base64.b64decode(events[0]["workout_file_base64"]) == ZWO
-    assert set(events[0]) == {"id", "name", "start_date_local", "workout_file_base64"}
+    assert set(events[0]) == {"id", "name", "start_date_local", "workout_file_base64", "workout_doc"}
+    assert set(events[1]) == {"id", "name", "start_date_local", "workout_doc"}
     assert dict(fake.requests[-1].url.params) == {
-        "oldest": "2026-11-23", "newest": "2026-11-29", "category": "WORKOUT", "ext": "zwo",
+        "oldest": "2026-11-23", "newest": "2026-11-29", "category": "WORKOUT", "ext": "zwo", "resolve": "true",
     }
+
+
+def test_events_never_pass_on_athlete_settings(tmp_path):
+    client = make_client(tmp_path, intervals=FakeIntervals())
+    rider(client)
+    with_intervals(client)
+    doc = client.get("/api/me/intervals/events?oldest=2026-11-23&newest=2026-11-29").json()[0]["workout_doc"]
+    assert set(doc) == {"steps", "description", "duration", "ftp", "target"}
+    assert doc["steps"] == DOC["steps"]
+    assert "i123" not in json.dumps(doc)
     assert client.get("/api/me/intervals/events?oldest=x&newest=y").status_code == 400
 
 

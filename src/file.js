@@ -38,18 +38,19 @@ class FileHandler {
             };
         });
     }
-    unsupporedFormat() {
-        console.warn(`.fit workout files and other binary formats are not yet supported!`);
+    unsupportedFormat(ext) {
+        return Promise.reject(new Error(`.${ext} files are not supported`));
     }
     read(file) {
         const self = this;
-        let ext = file.name.split('.').pop();
+        let ext = file.name.split('.').pop().toLowerCase();
         switch(ext) {
-            case 'zwo': return self.readTextFile(file); break;
-            case 'erg': return self.readTextFile(file); break;
-            case 'mrc': return self.readTextFile(file); break;
-            case 'fit': return self.readBinaryFile(file); break;
-            default:           self.unsupportedFormat(); break;
+            case 'zwo':  return self.readTextFile(file);
+            case 'json': return self.readTextFile(file);
+            case 'erg':  return self.readTextFile(file);
+            case 'mrc':  return self.readTextFile(file);
+            case 'fit':  return self.readBinaryFile(file);
+            default:     return self.unsupportedFormat(ext);
         }
     }
     toBlob(buffer, type) {
