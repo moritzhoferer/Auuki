@@ -8,7 +8,7 @@ import { db } from '../../src/db.js';
 import {
     clampIntensity, scaleWatts, scaleRange,
     stepRange, hasRange, toleranceWatts, rangeStatus, gaugePosition, TimeInRange,
-    autoStartWatts, autoStartDefault, freeRideWatts,
+    autoStartWatts, autoStartDefault, freeRideWatts, autoStartSeconds, nextAutoStartCharge,
 } from '../../src/models/range.js';
 
 const ftp = 295;
@@ -213,5 +213,25 @@ describe('freeRideWatts: ERG target a free ride starts with', () => {
 
     test('never 0 W', () => {
         expect(freeRideWatts(10)).toBe(10);
+    });
+});
+
+describe('nextAutoStartCharge', () => {
+    test('charges a second for each second at or above the start power', () => {
+        expect(nextAutoStartCharge(0, 186, 186)).toBe(1);
+        expect(nextAutoStartCharge(4, 220, 186)).toBe(5);
+    });
+    test('drains twice as fast below the start power, never below 0', () => {
+        expect(nextAutoStartCharge(5, 150, 186)).toBe(3);
+        expect(nextAutoStartCharge(1, 150, 186)).toBe(0);
+    });
+    test('stopping empties it', () => {
+        expect(nextAutoStartCharge(8, 0, 186)).toBe(0);
+    });
+    test(`stops at ${autoStartSeconds} seconds`, () => {
+        let charge = 0;
+        for(let i = 0; i < 12; i++) charge = nextAutoStartCharge(charge, 200, 186);
+        expect(charge).toBe(autoStartSeconds);
+        expect(autoStartSeconds).toBe(10);
     });
 });

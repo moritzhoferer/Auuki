@@ -72,6 +72,7 @@ let db = {
     // not the rider's choice, and the lead-in cue
     modeOverride: null,
     handover: {phase: 'none', seconds: 0},
+    autoStartCharge: 0, // 0..1, how far pedalling has charged the auto start (watch.js)
     intensity: 100, // workout intensity in %, scales every workout power target (watch.js)
     powerTolerance: models.powerTolerance.default,
     timeInRange: 0,

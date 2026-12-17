@@ -69,7 +69,7 @@ class RideAuto extends UIView {
         const autoStart = sources?.autoStart ?? true;
         const watts = workoutRide ? autoStartWatts(workout, ftp, intensity) : autoStartDefault;
         const start = autoStart ?
-            `<p class="note note--info">${icon('info')}<span>Recording starts once you pedal ${workoutRide ? 'at' : 'above'} ${watts} W for 3 seconds.</span></p>` : '';
+            `<p class="note note--info">${icon('info')}<span>Recording starts once you pedal ${workoutRide ? 'at' : 'above'} ${watts} W for 10 seconds.</span></p>` : '';
         const finish = workoutRide ?
             `<label class="check"><input type="checkbox" name="auto-finish" ${autoFinish ? 'checked' : ''}>
                 <span>End recording automatically when the workout ends</span></label>` : '';
@@ -78,6 +78,28 @@ class RideAuto extends UIView {
 }
 
 customElements.define('ride-auto', RideAuto);
+
+// The start button's content. Pedalling at the start power sweeps a dark fill across it
+// from the left; the fill carries its own copy of the label in light text, clipped to the
+// same edge, so every letter has the right contrast on either side of the edge.
+class StartCharge extends UIView {
+    props() { return ['autoStartCharge']; }
+    config() {
+        const content = `${icon('play')}<span class="start-charge--label"></span>`;
+        this.innerHTML = `<span class="start-charge--base">${content}</span>
+            <span class="start-charge--fill" aria-hidden="true">${content}</span>`;
+        this.fill = this.querySelector('.start-charge--fill');
+        this.labels = this.querySelectorAll('.start-charge--label');
+    }
+    render() {
+        const charge = Math.min(1, Math.max(0, this.data.autoStartCharge ?? 0));
+        const label = charge > 0 ? 'Keep pedalling' : 'Start ride';
+        this.labels.forEach((el) => { if(el.textContent !== label) el.textContent = label; });
+        this.fill.style.clipPath = `inset(0 ${(1 - charge) * 100}% 0 0)`;
+    }
+}
+
+customElements.define('start-charge', StartCharge);
 
 class RideTitle extends UIView {
     props() { return ['workout', 'rideKind']; }

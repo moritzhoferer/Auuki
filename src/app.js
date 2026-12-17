@@ -358,6 +358,8 @@ function chooseWorkout(workout) {
     db.rideKind = 'workout';
     db.autoFinish = true;
     xf.dispatch('ui:screen', 'ready');
+    // ERG holds the first step's target before the start
+    xf.dispatch('ride:preset');
 }
 
 xf.sub('ui:ride:free', () => {
