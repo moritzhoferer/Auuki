@@ -288,15 +288,15 @@ customElements.define('workout-preview', WorkoutPreview);
 
 
 //
-// <file-picker>  a real button that opens the file dialog (.zwo, .fit course)
+// <file-picker>  a real button that opens the file dialog (.zwo, intervals.icu .json, .fit course)
 //
 class FilePicker extends HTMLElement {
     connectedCallback() {
         const label = this.getAttribute('label') ?? 'Upload file';
         this.innerHTML = `<button class="${this.getAttribute('button-class') ?? 'btn'}" type="button"
-                aria-label="${html(this.getAttribute('aria') ?? 'Load a .zwo workout or a .fit course')}">
+                aria-label="${html(this.getAttribute('aria') ?? 'Load a .zwo or intervals.icu .json workout, or a .fit course')}">
                 ${this.hasAttribute('icon') ? icon('upload') : ''}<span>${html(label)}</span></button>
-            <input type="file" accept=".zwo,.fit" multiple hidden>`;
+            <input type="file" accept=".zwo,.json,.fit" multiple hidden>`;
         const $input = this.querySelector('input');
         this.querySelector('button').addEventListener('click', () => $input.click());
         $input.addEventListener('change', () => {

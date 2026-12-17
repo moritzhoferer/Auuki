@@ -9,7 +9,7 @@ import {
 import { availableFields } from '../models/fields.js';
 import {
     secondaryStatus, secondaryPosition, worseTarget, statusText, secondaryCue,
-    rangeLabel, cadenceRange,
+    rangeLabel, secondaryKind, secondaryLabel, kinds,
 } from '../models/targets.js';
 import { rideLayout, stripQuery } from '../models/layout.js';
 import { trainerLocked } from '../models/sensors.js';
@@ -118,14 +118,15 @@ customElements.define('interval-block', IntervalBlock);
 // <pacing-box>
 // status line, big power and the range gauge. The power is averaged over the
 // step's window (see models/power-window.js), shown next to the unit.
-// A step with a secondary target (cadence) gets a slim gauge in the slot under the
-// power gauge, in place of the legend. The border, tint and status line follow the
+// A step with a secondary target (heart rate or cadence) gets a slim gauge in the slot
+// under the power gauge, in place of the legend; heart rate wins the slot over cadence. The border, tint and status line follow the
 // worse of the two targets (power on a tie); each number keeps its own colour.
 //
 class PacingBox extends RideView {
     props() {
         return ['powerDisplay', 'powerWindow', 'powerLap', 'powerTargetRange', 'powerTolerance', 'ftp', 'watchStatus',
-                'cadence', 'cadenceLap', 'cadenceTargetRange', 'targetMeasurements', 'handover'];
+                'cadence', 'cadenceLap', 'cadenceTargetRange',
+                'heartRate', 'heartRateLap', 'heartRateTargetRange', 'targetMeasurements', 'handover'];
     }
     config() {
         this.$status  = this.querySelector('.rp-pacing--status');
@@ -142,6 +143,7 @@ class PacingBox extends RideView {
             this.$secondNeedle = this.$second.querySelector('.rp-second--needle');
             this.$secondAvg    = this.$second.querySelector('.rp-second--avg');
             this.$secondRange  = this.$second.querySelector('.rp-second--range');
+            this.$secondUnit   = this.$second.querySelector('.rp-second--unit');
         }
     }
     render() {
@@ -159,18 +161,19 @@ class PacingBox extends RideView {
         const running = !equals(watchStatus ?? 'stopped', 'stopped');
         const powerStatus  = running && hasRange(powerTargetRange) ?
                              this.renderPower() : {zone: 'none', side: 'none'};
-        const hasSecond    = running && hasRange(this.data.cadenceTargetRange);
-        const secondStatus = hasSecond ? this.renderSecond() : {zone: 'none', side: 'none'};
+        const kind         = running ? this.secondKind() : '';
+        const hasSecond    = kind !== '';
+        const secondStatus = hasSecond ? this.renderSecond(kind) : {zone: 'none', side: 'none'};
 
         this.toggleAttribute('data-second', hasSecond);
         // a free step has no range: no "In range" in the legend
         this.toggleAttribute('data-free', running && !hasRange(powerTargetRange));
         this.dataset.powerZone = powerStatus.zone;
 
-        // power leads every step for now, cadence is the secondary target
+        // power leads every step for now, heart rate or cadence is the secondary target
         const worse   = worseTarget(powerStatus, secondStatus);
         const status  = equals(worse, 'secondary') ? secondStatus : powerStatus;
-        const measure = equals(worse, 'secondary') ? 'cadence' : 'power';
+        const measure = equals(worse, 'secondary') ? kind : 'power';
 
         this.dataset.zone = status.zone;
         // free steps in ERG: the lead-in cue takes the status line
@@ -199,16 +202,25 @@ class PacingBox extends RideView {
         }
         return status;
     }
-    // the cadence row: value, ↑ / ↓ cue, gauge with needle and interval average, range.
+    // the kind of the secondary row: heart rate before cadence, '' for none
+    secondKind() {
+        return secondaryKind({heartRate: this.data.heartRateTargetRange, cadence: this.data.cadenceTargetRange});
+    }
+    // the secondary row: value, ↑ / ↓ cue, gauge with needle and interval average, range.
     // Without a live reading the range stays visible and contributes no status.
-    renderSecond() {
+    renderSecond(kind = 'cadence') {
         const none = {zone: 'none', side: 'none'};
         if(!this.$second) return none;
-        const { cadence, cadenceLap = 0, cadenceTargetRange: range, targetMeasurements } = this.data;
+        const { targetMeasurements } = this.data;
+        const live  = this.data[kind];
+        const lap   = this.data[`${kind}Lap`] ?? 0;
+        const range = this.data[`${kind}TargetRange`];
 
+        this.$second.dataset.kind = kind;
+        if(this.$secondUnit) this.$secondUnit.textContent = kinds[kind]?.unit ?? '';
         this.$secondRange.textContent = rangeLabel(range);
-        const rpm = targetMeasurements?.cadence && Number.isFinite(cadence) ? Math.round(cadence) : undefined;
-        const status = secondaryStatus(rpm, range, 'cadence');
+        const value  = targetMeasurements?.[kind] && Number.isFinite(live) ? Math.round(live) : undefined;
+        const status = secondaryStatus(value, range, kind);
 
         if(status.zone === 'none') {
             this.$second.dataset.zone       = 'none';
@@ -220,15 +232,15 @@ class PacingBox extends RideView {
         }
 
         this.$second.dataset.zone        = status.zone;
-        this.$secondNumber.textContent   = rpm;
+        this.$secondNumber.textContent   = value;
         this.$secondCue.textContent      = secondaryCue[status.side] ?? '';
         this.$secondNeedle.style.display = '';
-        this.$secondNeedle.style.left    = `${secondaryPosition(cadence, range, 'cadence')}%`;
+        this.$secondNeedle.style.left    = `${secondaryPosition(live, range, kind)}%`;
 
-        if(cadenceLap > 0) {
+        if(lap > 0) {
             this.$secondAvg.style.display = '';
-            this.$secondAvg.style.left    = `${secondaryPosition(cadenceLap, range, 'cadence')}%`;
-            this.$secondAvg.dataset.zone  = secondaryStatus(Math.round(cadenceLap), range, 'cadence').zone;
+            this.$secondAvg.style.left    = `${secondaryPosition(lap, range, kind)}%`;
+            this.$secondAvg.dataset.zone  = secondaryStatus(Math.round(lap), range, kind).zone;
         } else {
             this.$secondAvg.style.display = 'none';
         }
@@ -302,8 +314,8 @@ class NextInterval extends RideView {
             this.$label.textContent    = stepLabel(next.steps?.[0], ftp);
             this.$duration.textContent = clock(next.duration ?? 0);
             this.$target.textContent   = intervalTarget(next, ftp, intensity);
-            // the secondary target, smaller: 135–145 W · 100–110 rpm
-            const second = rangeLabel(cadenceRange(next.steps?.[0]), 'rpm');
+            // the secondary target, smaller: 135–145 W · 100–110 rpm (or bpm)
+            const second = secondaryLabel(next.steps?.[0]);
             if(second) {
                 const $second = document.createElement('span');
                 $second.className = 'rp-next--second';

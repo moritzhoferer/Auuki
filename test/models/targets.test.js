@@ -1,6 +1,7 @@
 import {
     cadenceRange, secondaryStatus, secondaryPosition,
     worseTarget, statusText, rangeLabel, targetTexts, primaryMeasure,
+    heartRateRange, secondaryKind, secondaryLabel,
 } from '../../src/models/targets.js';
 
 describe('cadence range of a step', () => {
@@ -108,5 +109,33 @@ describe('targets of a step by measure', () => {
         expect(primaryMeasure({power: 0.7, primary: 'heartRate'})).toBe('power');
         expect(primaryMeasure({cadence: 90})).toBe('cadence');
         expect(primaryMeasure({})).toBe('');
+    });
+});
+
+describe('heart rate as a secondary target', () => {
+    test('range in bpm, ordered; none without both ends', () => {
+        expect(heartRateRange({heartRateLow: 135, heartRateHigh: 112})).toEqual({low: 112, high: 135});
+        expect(heartRateRange({heartRateLow: 112})).toEqual({low: 0, high: 0});
+        expect(heartRateRange()).toEqual({low: 0, high: 0});
+    });
+
+    test('heart rate takes the secondary slot before cadence', () => {
+        const hr = {low: 112, high: 135}, rpm = {low: 85, high: 95}, none = {low: 0, high: 0};
+        expect(secondaryKind({heartRate: hr, cadence: rpm})).toBe('heartRate');
+        expect(secondaryKind({heartRate: none, cadence: rpm})).toBe('cadence');
+        expect(secondaryKind({heartRate: none, cadence: none})).toBe('');
+        expect(secondaryKind()).toBe('');
+    });
+
+    test('label of the secondary target', () => {
+        expect(secondaryLabel({heartRateLow: 112, heartRateHigh: 135, cadenceLow: 85, cadenceHigh: 95})).toBe('112–135 bpm');
+        expect(secondaryLabel({cadenceLow: 85, cadenceHigh: 95})).toBe('85–95 rpm');
+        expect(secondaryLabel({power: 0.5})).toBe('');
+    });
+
+    test('status words for heart rate', () => {
+        expect(secondaryStatus(140, {low: 112, high: 135}, 'heartRate')).toEqual({zone: 'near', side: 'high'});
+        expect(secondaryStatus(100, {low: 112, high: 135}, 'heartRate')).toEqual({zone: 'out', side: 'low'});
+        expect(secondaryStatus(0, {low: 112, high: 135}, 'heartRate').zone).toBe('none');
     });
 });

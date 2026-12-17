@@ -25,6 +25,18 @@ def body_settings(athlete: dict) -> dict:
     return {"ftp": int(ftp), "weight": round(float(weight), 1)}
 
 
+# the fields of a workout_doc the app reads; the rest (sportSettings with the
+# athlete's id, zones and max HR, zoneTimes, ...) never leaves the server
+WORKOUT_DOC_KEYS = ("steps", "description", "duration", "ftp", "target")
+
+
+def workout_doc(doc) -> dict | None:
+    """The workout_doc of an event without the athlete's settings, None without steps."""
+    if not isinstance(doc, dict) or not isinstance(doc.get("steps"), list) or not doc["steps"]:
+        return None
+    return {key: doc[key] for key in WORKOUT_DOC_KEYS if key in doc}
+
+
 class Intervals:
     def __init__(self, base_url: str, transport: httpx.AsyncBaseTransport | None = None):
         self.client = httpx.AsyncClient(base_url=base_url, timeout=30, transport=transport)
@@ -48,23 +60,30 @@ class Intervals:
         return response.json()
 
     async def events(self, account: dict, oldest: str, newest: str) -> list:
-        """Planned workouts with the workout converted to .zwo (workout_file_base64)."""
+        """Planned workouts: the parsed workout (workout_doc, resolved to watts and bpm)
+        and the same workout as .zwo (workout_file_base64) as a fallback."""
         response = await self._send(
             account,
             "GET",
             f"/api/v1/athlete/{self._athlete(account)}/events.json",
-            params={"oldest": oldest, "newest": newest, "category": "WORKOUT", "ext": "zwo"},
+            params={"oldest": oldest, "newest": newest, "category": "WORKOUT", "ext": "zwo", "resolve": "true"},
         )
-        return [
-            {
+        events = []
+        for event in response.json():
+            doc = workout_doc(event.get("workout_doc"))
+            if not (doc or event.get("workout_file_base64")):
+                continue
+            item = {
                 "id": event.get("id"),
                 "name": event.get("name") or "",
                 "start_date_local": event.get("start_date_local") or "",
-                "workout_file_base64": event["workout_file_base64"],
             }
-            for event in response.json()
-            if event.get("workout_file_base64")
-        ]
+            if event.get("workout_file_base64"):
+                item["workout_file_base64"] = event["workout_file_base64"]
+            if doc:
+                item["workout_doc"] = doc
+            events.append(item)
+        return events
 
     async def upload(self, account: dict, content: bytes, name: str | None) -> dict:
         params = {"name": name} if name else {}

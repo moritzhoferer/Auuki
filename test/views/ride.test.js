@@ -214,6 +214,99 @@ describe('<next-interval> with a cadence target', () => {
     });
 });
 
+describe('<pacing-box> with a heart rate target', () => {
+    let box;
+    const measured = {heartRate: 'ble:heartRateMonitor', cadence: 'ble:speedCadenceSensor'};
+    const $ = (selector) => box.querySelector(selector);
+
+    beforeEach(() => {
+        document.body.innerHTML = `
+            <pacing-box data-zone="none">
+                <div class="rp-pacing--status"></div>
+                <span class="rp-pacing--power"></span>
+                <span class="rp-pacing--unit"></span>
+                <span class="rp-gauge--low"></span><span class="rp-gauge--high"></span>
+                <div class="rp-gauge--needle"></div>
+                <div class="rp-gauge--avg"></div>
+                <div class="rp-second" data-kind="cadence">
+                    <span class="rp-second--number"></span><span class="rp-second--unit">rpm</span>
+                    <span class="rp-second--cue"></span>
+                    <div class="rp-second--avg"></div><div class="rp-second--needle"></div>
+                    <span class="rp-second--range"></span>
+                </div>
+            </pacing-box>`;
+        box = document.querySelector('pacing-box');
+    });
+
+    afterEach(() => setDb({heartRateTargetRange: {low: 0, high: 0}, cadenceTargetRange: {low: 0, high: 0},
+                           heartRateLap: 0, cadenceLap: 0, targetMeasurements: {}}));
+
+    test('heart rate too high: the row shows bpm, the box says back off', async () => {
+        setDb({ftp: 295, powerTolerance: 7, powerTargetRange: {low: 190, high: 200}, powerLap: 0,
+               watchStatus: 'started', powerDisplay: 195, targetMeasurements: measured,
+               heartRateTargetRange: {low: 112, high: 135}, heartRate: 150, heartRateLap: 128,
+               cadenceTargetRange: {low: 0, high: 0}});
+        await frame();
+        expect(box.hasAttribute('data-second')).toBe(true);
+        expect($('.rp-second').dataset.kind).toBe('heartRate');
+        expect($('.rp-second--unit').textContent).toBe('bpm');
+        expect($('.rp-second--number').textContent).toBe('150');
+        expect($('.rp-second--cue').textContent).toBe('↓');
+        expect($('.rp-second--range').textContent).toBe('112–135');
+        expect($('.rp-second--avg').dataset.zone).toBe('in');
+        expect(box.dataset.zone).toBe('out');
+        expect(box.dataset.powerZone).toBe('in');
+        expect($('.rp-pacing--status').textContent).toBe('▲ BACK OFF · heart rate too high');
+    });
+
+    test('heart rate below the range counts too (full range)', async () => {
+        setDb({ftp: 295, powerTolerance: 7, powerTargetRange: {low: 190, high: 200}, powerLap: 0,
+               watchStatus: 'started', powerDisplay: 195, targetMeasurements: measured,
+               heartRateTargetRange: {low: 112, high: 135}, heartRate: 98});
+        await frame();
+        expect($('.rp-pacing--status').textContent).toBe('▼ BUILD · heart rate too low');
+    });
+
+    test('heart rate wins the slot over cadence; cadence comes back without it', async () => {
+        setDb({ftp: 295, powerTolerance: 7, powerTargetRange: {low: 190, high: 200}, powerLap: 0,
+               watchStatus: 'started', powerDisplay: 195, targetMeasurements: measured,
+               heartRateTargetRange: {low: 112, high: 135}, heartRate: 120,
+               cadenceTargetRange: {low: 85, high: 95}, cadence: 90});
+        await frame();
+        expect($('.rp-second').dataset.kind).toBe('heartRate');
+        expect($('.rp-second--number').textContent).toBe('120');
+
+        setDb({heartRateTargetRange: {low: 0, high: 0}});
+        await frame();
+        expect($('.rp-second').dataset.kind).toBe('cadence');
+        expect($('.rp-second--unit').textContent).toBe('rpm');
+        expect($('.rp-second--number').textContent).toBe('90');
+    });
+
+    test('no heart rate monitor: range and --, no status', async () => {
+        setDb({ftp: 295, powerTolerance: 7, powerTargetRange: {low: 190, high: 200}, powerLap: 0,
+               watchStatus: 'started', powerDisplay: 195, targetMeasurements: {},
+               heartRateTargetRange: {low: 112, high: 135}, heartRate: 0});
+        await frame();
+        expect($('.rp-second--number').textContent).toBe('--');
+        expect(box.dataset.zone).toBe('in');
+    });
+});
+
+describe('<next-interval> with a heart rate target', () => {
+    test('lists the heart rate range', async () => {
+        document.body.innerHTML = `<next-interval>
+            <span class="rp-next--label"></span><span class="rp-next--duration"></span><span class="rp-next--target"></span>
+        </next-interval>`;
+        setDb({ftp: 295, intensity: 100, intervalIndex: 0, workout: {intervals: [
+            {duration: 60, steps: [{duration: 60, power: 110}]},
+            {duration: 1200, steps: [{duration: 1200, power: 195, powerLow: 190, powerHigh: 200, heartRateLow: 112, heartRateHigh: 135}]},
+        ]}});
+        await frame();
+        expect(document.querySelector('.rp-next--target').textContent).toBe('190–200 W · 112–135 bpm');
+    });
+});
+
 describe('<ride-controls>', () => {
     let events;
     let abort;
