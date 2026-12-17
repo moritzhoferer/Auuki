@@ -1,7 +1,8 @@
 import { equals, exists, xf } from './functions.js';
 import { ControlMode } from './ble/enums.js';
 import { leadIn, isFreeStep, leadInPhase, matchedSlope, clampSlope, needsCorrection,
-         slopeCorrection, development, gearSlope, settledPower, restoreOffset, backupOffset,
+         slopeCorrection, development, gearSlope, settledPower, wheelSpeed, learnedGear,
+         restoreGear, backupGear,
        } from './models/handover.js';
 
 //
@@ -12,11 +13,16 @@ import { leadIn, isFreeStep, leadInPhase, matchedSlope, clampSlope, needsCorrect
 class Handover {
     constructor() {
         this.mode       = ControlMode.erg;
-        this.speed      = 0;
+        this.speed      = 0;         // what the trainer reports: in ERG often made from power
+        this.wheel      = 0;         // a wheel speed sensor, when it is the speed source
         this.trainerId  = undefined;
         this.weight     = 75;
         this.power      = 0;
         this.cadence    = 0;
+        this.cadences   = [];        // the last seconds, for the cadence at the switch
+        this.slopeNow   = 0;         // the slope the trainer is sent
+        this.ridden     = [];        // the seconds on that slope, for the gear
+        this.gear       = null;      // metres per crank turn, learned on a slope
         this.step       = undefined; // the step being ridden, undefined outside a workout
         this.next       = undefined; // the step after it
         this.reset();
@@ -31,20 +37,27 @@ class Handover {
         this.slope      = 0;
         this.samples    = [];
         this.corrected  = false;
-        this.matchedTrainer = undefined;
+        this.fromSpeed  = false;  // the switch used the trainer's own speed
     }
     init() {
         xf.sub('db:mode',        mode  => this.onMode(mode));
         xf.sub('ble:controllable:speed', speed => { this.speed = speed; });
-        xf.sub('ble:controllable:connected', id => { this.trainerId = id; });
+        xf.sub('ble:controllable:connected', id => {
+            if(id !== this.trainerId) this.gear = restoreGear(id);
+            this.trainerId = id;
+        });
         xf.sub('ble:controllable:disconnected', () => {
             this.speed = 0;
             this.trainerId = undefined;
             if(this.switched) this.corrected = true;
         });
+        xf.sub('db:speed',       speed => { this.wheelSensor = speed; });
+        xf.sub('db:sources',     sources => { this.hasWheel = equals(sources?.virtualState, 'speed'); });
         xf.sub('db:weight',      kg    => { this.weight = kg; });
         xf.sub('db:power1s',     watts => { this.power  = watts; });
         xf.sub('db:cadence',     rpm   => { this.cadence = rpm; });
+        xf.sub('db:slopeTarget', slope => this.onSlope(slope));
+        xf.sub('watch:elapsed',  ()    => this.onSecond());
         xf.sub('handover:tick',   time  => this.onTick(time));
         // the rider set the slope during the lead-in: theirs, no correction over it
         xf.sub('ui:slope-target-inc', () => { if(this.switched) this.corrected = true; });
@@ -55,6 +68,26 @@ class Handover {
         xf.sub('workout:done',   () => this.end());
     }
     isErg() { return equals(this.mode, ControlMode.erg); }
+    // the trainer rides a slope: the rider chose slope mode, or a free step took it over
+    onSlopeRoad() { return this.switched || equals(this.mode, ControlMode.sim); }
+    onSlope(slope) {
+        if(slope === this.slopeNow) return;
+        this.slopeNow = slope;
+        this.ridden   = [];
+    }
+    // every second of the ride: the cadence for the switch, and on a slope the rider's gear
+    onSecond() {
+        this.cadences = [...this.cadences, this.cadence].slice(-3);
+        if(!this.onSlopeRoad()) {
+            this.ridden = [];
+            return;
+        }
+        this.ridden = [...this.ridden, {power: this.power, cadence: this.cadence, slope: this.slopeNow}].slice(-12);
+        const gear = learnedGear(this.ridden, this.weight);
+        if(!exists(gear)) return;
+        this.gear = gear;
+        backupGear(this.trainerId, gear);
+    }
     // a new step: a free one rides in slope, a power step takes ERG back
     onStep(step, next, seconds = step?.duration, restoredSlope) {
         const previous = this.step;
@@ -63,7 +96,7 @@ class Handover {
         if(!this.isErg()) return this.release();
         if(isFreeStep(step)) {
             const grade = step.slope ?? restoredSlope;
-            // Explicit course grades and the first free step need no power matching.
+            // Explicit course grades need no power matching; a free first step has no power yet.
             if(!this.switched) this.switchToSlope(this.power, 0, grade ?? (previous ? undefined : 0));
             else if(exists(grade)) xf.dispatch('ui:slope-target-set', grade);
             return this.cue('free', 0);
@@ -80,7 +113,7 @@ class Handover {
         if(equals(phase, 'none')) return this.cue('none', 0);
         if(equals(phase, 'steady')) {
             if(!this.switched) {
-                // ERG held this power until now: keep it on the road at the current speed
+                // ERG held this power until now: the same resistance on the road at the wheel speed
                 this.switchToSlope(this.power, seconds);
             } else {
                 this.samples.push({power: this.power, cadence: this.cadence});
@@ -89,7 +122,7 @@ class Handover {
         }
         this.cue(phase, seconds);
     }
-    // corrections at −4 and −1 s, from the seconds the rider rode on the current slope
+    // only without a gear: corrections at −4 and −1 s, from the seconds on the current slope
     check(seconds) {
         if(this.corrected || !leadIn.checks.includes(seconds)) return;
         if(seconds === leadIn.checks.at(-1)) this.corrected = true;
@@ -104,17 +137,12 @@ class Handover {
         if(!needsCorrection(measured, this.expected)) return;
         const corrected = this.gearCorrection(measured, cadence) ?? this.speedCorrection(measured);
         if(!exists(corrected) || corrected === this.slope) return;
-        // Remember only the adjustment to a matched slope, for the next handover on this trainer.
-        if(this.matchedTrainer === this.trainerId) {
-            backupOffset(this.trainerId, restoreOffset(this.trainerId) + corrected - this.slope);
-        }
         this.slope   = corrected;
         this.samples = [];
         xf.dispatch('ui:slope-target-set', this.slope);
     }
     // The gear the rider rode the slope in, from power and cadence, then the slope at which
-    // the ERG power holds at the ERG cadence in it. The trainer's speed is no help here:
-    // many trainers report a speed made from power, whatever the gear.
+    // the ERG power holds at the ERG cadence in it.
     gearCorrection(power, cadence) {
         const metres = development({power, cadence, grade: this.slope, weight: this.weight});
         if(!exists(metres)) return null;
@@ -124,23 +152,45 @@ class Handover {
     }
     // without cadence: the slope change at the trainer's speed
     speedCorrection(measured) {
-        if(!this.matchedTrainer) return null;
+        if(!this.fromSpeed) return null;
         const delta = slopeCorrection({measured, expected: this.expected,
                                        speed: this.speed, weight: this.weight});
         return exists(delta) ? clampSlope(this.slope + delta) : null;
+    }
+    // the wheel speed (m/s): a wheel sensor, else cadence × the learned gear
+    wheelSpeed(cadence) {
+        if(this.hasWheel && this.wheelSensor > 1) return this.wheelSensor;
+        return wheelSpeed({gear: this.gear, cadence});
+    }
+    ergCadenceNow() {
+        const recent = this.cadences.filter(c => c > 0);
+        if(recent.length === 0) return this.cadence;
+        return recent.reduce((a, c) => a + c, 0) / recent.length;
     }
     switchToSlope(power, seconds, grade) {
         this.switched   = true;
         this.switchedAt = seconds;
         this.expected   = power;
-        this.ergCadence = this.cadence;
+        this.ergCadence = this.ergCadenceNow();
         this.switchedTrainer = this.trainerId;
         this.samples    = [];
         this.corrected  = false;
-        // no speed or power: a flat road, the rider shifts
-        const matched = grade ?? matchedSlope({power, speed: this.speed, weight: this.weight,
-                                              offset: restoreOffset(this.trainerId)});
-        this.matchedTrainer = exists(matched) ? this.trainerId : undefined;
+        this.fromSpeed  = false;
+        let matched = grade;
+        if(!exists(matched)) {
+            const wheel = this.wheelSpeed(this.ergCadence);
+            if(exists(wheel)) {
+                // the resistance stays: straight to it, nothing to correct
+                matched = matchedSlope({power, speed: wheel, weight: this.weight});
+                this.corrected = exists(matched);
+            }
+        }
+        // no gear yet: the trainer's own speed, corrected from power and cadence;
+        // no speed or power either: a flat road, the rider shifts
+        if(!exists(matched)) {
+            matched = matchedSlope({power, speed: this.speed, weight: this.weight});
+            this.fromSpeed = exists(matched);
+        }
         this.slope = matched ?? 0;
         xf.dispatch('handover:mode', ControlMode.sim);
         xf.dispatch('ui:slope-target-set', this.slope);

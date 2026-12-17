@@ -1,16 +1,21 @@
 //
 // Free steps in ERG (issue #44): a step without a power target (a FreeRide, or a step led by
 // another measure) has nothing for ERG to hold. The trainer hands over to slope mode before
-// the step, so the free step starts where the rider is, in the gear they chose:
+// the step, so the free step starts where the rider is, in the gear they ride:
 //
-//   −15 s  ERG still holds the step's power: choose your gear (shifting costs nothing)
-//    −8 s  slope at which the current power at the current speed stays the same
-//    −4 s  a correction, only if power is off by more than ±10 % (about one gear): from the
-//          power and cadence on the known slope, the gear the rider is in, and the slope at
-//          which the ERG power holds at the ERG cadence in that gear
-//    −1 s  the same check again, on the corrected slope: what the trainer's road differs from
-//          the app's, it takes out
+//   −15 s  ERG still holds the step's power: the free step is coming, keep your gear
+//    −8 s  straight to the slope at which the ERG power holds at the wheel speed: the
+//          resistance stays the same, nothing to spin out into, no ramp after it
 //     0 s  nothing changes: the rider sets the pace with legs and gears
+//
+// The wheel speed is cadence × the rider's gear (metres per crank turn), not the speed the
+// trainer reports in ERG: many trainers make that one from power, and on it the "matched"
+// slope is always a flat road. The gear is learned whenever the trainer rides a slope
+// (power, cadence and slope settled: the speed of the road is the wheel's speed) and kept
+// per trainer for the next ride. A wheel speed sensor, when connected, is the wheel speed.
+//
+// Only without any gear (a new trainer, no cadence) does the trainer start on the matched
+// slope at its own speed and correct once at −4 or −1 s from power and cadence.
 //
 // The lead-in is app behaviour over the end of the step before, not a workout interval.
 //
@@ -19,9 +24,9 @@ import { exists } from '../functions.js';
 import { windResistance } from '../physics.js';
 
 const leadIn = {
-    gear:   15, // seconds before the free step: choose your gear
+    gear:   15, // seconds before the free step: the cue, keep your gear
     steady:  8, // switch to the matched slope
-    checks: [4, 1], // corrections, only when power is off
+    checks: [4, 1], // corrections, only without a gear and only when power is off
 };
 
 // more than this off the expected power is about one full gear: correct once
@@ -35,10 +40,12 @@ const road = {
     g:         9.81,
 };
 
-// the trainer's model differs from the formula (its own rider weight, rolling and air
-// resistance): the correction is kept as a slope offset, so a later handover is right
-// from the switch
-const offsetLimits = {min: -5, max: 5};
+// metres per crank turn a road bike can have: 34-34 on a 2.1 m wheel to 53-11
+const gearLimits = {min: 1.5, max: 11};
+
+// seconds a trainer needs to settle on a new slope, and the seconds after it that make a gear
+const gearSettle = 3;
+const gearSamples = 4;
 
 const slopeLimits = {min: -10, max: 20};
 
@@ -63,14 +70,14 @@ const round1 = (x) => Math.round(x * 10) / 10;
 const clamp = (min, max, x) => Math.min(max, Math.max(min, x));
 const clampSlope = (grade) => round1(clamp(slopeLimits.min, slopeLimits.max, grade));
 
-// {power: W, speed: m/s, weight: kg, offset: %} -> Number | null,
+// {power: W, speed: m/s, weight: kg} -> Number | null,
 // the slope (%) at which this power at this speed stays the same.
 // null without speed or power: the caller falls back to a flat road.
-function matchedSlope({power, speed: v, weight, offset = 0} = {}) {
+function matchedSlope({power, speed: v, weight} = {}) {
     if(!(v > 1) || !(power > 0)) return null;
     const mass  = (weight ?? 75) + road.equipment;
     const air   = road.wind * v ** 3;
-    const grade = ((power - air) / (v * mass * road.g) - road.crr) * 100 + offset;
+    const grade = ((power - air) / (v * mass * road.g) - road.crr) * 100;
     return clampSlope(grade);
 }
 
@@ -107,6 +114,31 @@ function gearSlope({power, cadence, development: metres, weight} = {}) {
     return matchedSlope({power, speed: metres * cadence / 60, weight});
 }
 
+// {gear: m, cadence: rpm} -> Number | null, the wheel speed (m/s) in this gear at this cadence
+function wheelSpeed({gear, cadence} = {}) {
+    if(!(cadence >= minCadence) || !isGear(gear)) return null;
+    return gear * cadence / 60;
+}
+
+const isGear = (metres) => metres >= gearLimits.min && metres <= gearLimits.max;
+
+// [{power, cadence, slope}] -> Number | null, the gear (metres per crank turn) the rider rides,
+// from the seconds on one slope once the trainer settled on it: the median, a shift or a
+// surge in between moves it little
+function learnedGear(samples = [], weight) {
+    const settled = samples.slice(gearSettle);
+    if(settled.length < gearSamples) return null;
+    const gears = settled.slice(-gearSamples)
+        .map(({power, cadence, slope}) => development({power, cadence, grade: slope, weight}));
+    if(!gears.every(isGear)) return null;
+    const sorted = [...gears].sort((a, b) => a - b);
+    const mid = sorted.length / 2;
+    const gear = sorted.length % 2 ? sorted[Math.floor(mid)] : (sorted[mid - 1] + sorted[mid]) / 2;
+    // the rider shifted or surged within the seconds: no gear from them
+    if(sorted.at(-1) / sorted[0] > 1.08) return null;
+    return Math.round(gear * 100) / 100;
+}
+
 // [W] -> Number, the power the last seconds settle at. A trainer eases into a new slope over a
 // few seconds: while the steps shrink, the rest of the way is extrapolated (a geometric
 // approach, at most three times the last step).
@@ -137,7 +169,7 @@ function slopeCorrection({measured, expected, speed: v, weight} = {}) {
 // the cue in the pacing box status line
 function handoverText(phase, seconds) {
     // short: one line in the narrowest pacing box
-    if(phase === 'gear')   return `◆ Free in ${seconds} s · shift now`;
+    if(phase === 'gear')   return `◆ Free in ${seconds} s · keep your gear`;
     if(phase === 'steady') return `◆ Free in ${seconds} s · ride steady`;
     if(phase === 'free')   return '◆ Free · your pace';
     return '';
@@ -154,18 +186,18 @@ function freeSteps(workout) {
     };
 }
 
-function restoreOffset(trainerId) {
-    if(!trainerId) return 0;
+// the rider's last gear on this trainer, for the first handover of the next ride
+function restoreGear(trainerId) {
+    if(!trainerId) return null;
     try {
-        const x = parseFloat(globalThis.localStorage?.getItem(`handoverOffset:${trainerId}`));
-        return Number.isFinite(x) ? clamp(offsetLimits.min, offsetLimits.max, x) : 0;
-    } catch(e) { return 0; }
+        const x = parseFloat(globalThis.localStorage?.getItem(`handoverGear:${trainerId}`));
+        return isGear(x) ? x : null;
+    } catch(e) { return null; }
 }
 
-function backupOffset(trainerId, x) {
-    if(!trainerId) return;
-    const value = clamp(offsetLimits.min, offsetLimits.max, x);
-    try { globalThis.localStorage?.setItem(`handoverOffset:${trainerId}`, String(round1(value))); } catch(e) { return; }
+function backupGear(trainerId, metres) {
+    if(!trainerId || !isGear(metres)) return;
+    try { globalThis.localStorage?.setItem(`handoverGear:${trainerId}`, String(metres)); } catch(e) { return; }
 }
 
 export {
@@ -184,6 +216,8 @@ export {
     gearSlope,
     handoverText,
     freeSteps,
-    restoreOffset,
-    backupOffset,
+    wheelSpeed,
+    learnedGear,
+    restoreGear,
+    backupGear,
 };
