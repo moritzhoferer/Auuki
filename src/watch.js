@@ -5,10 +5,11 @@ import { cadenceRange, heartRateRange } from './models/targets.js';
 import { Handover } from './handover.js';
 import { isFreeStep } from './models/handover.js';
 import { stepRange, scaleRange, scaleWatts, clampIntensity, intensityLimits,
-         autoStartWatts, autoStartDefault, } from './models/range.js';
+         autoStartWatts, autoStartDefault, autoStartSeconds, nextAutoStartCharge, } from './models/range.js';
 
 // screens where pedalling (or a controller's resume) may start the chosen ride
 const autoStartScreens = ['ready', 'ride'];
+
 
 const timer = new Worker(new URL('./timer.js', import.meta.url), {type: 'module'});
 
@@ -34,7 +35,7 @@ class Watch {
         this.textEvents        = [];
         this.textEvent         = '';
         this.workoutType       = "workout";
-        this.autoStartCounter  = 3;
+        this.autoStartCharge   = 0;
         this.autoPauseCounter  = 0;
         this.hasBeenAutoPaused = false;
         this.autoPause         = true;
@@ -58,7 +59,11 @@ class Watch {
         xf.sub('db:intervalIndex',   index => { self.intervalIndex = index; });
         xf.sub('db:stepIndex',       index => { self.stepIndex     = index; });
         xf.sub('db:watchStatus',     state => { self.state         = state; });
-        xf.sub('db:screen',         screen => { self.screen        = screen; });
+        xf.sub('db:screen',         screen => {
+            self.screen = screen;
+            // a new screen re-arms the auto start; the ride screen keeps it, so a stopped ride stays stopped
+            if(self.isStopped() && !equals(screen, 'ride')) self.setAutoStartCharge(0);
+        });
         xf.sub('db:rideKind',         kind => { self.rideKind      = kind; });
         xf.sub('db:ftp',               ftp => { self.ftp           = ftp; });
         xf.sub('db:intensity',   intensity => { self.intensity     = intensity; });
@@ -141,34 +146,28 @@ class Watch {
 
         if(this.autoStart && this.isStopped()) {
             // only once a ride is chosen: pedalling elsewhere (start, library) starts nothing
-            if(!autoStartScreens.includes(this.screen)) {
-                this.autoStartCounter = 3;
-                return;
-            }
-            // check
-            if(this.autoStartCounter < 0) return;
-            if(this.autoStartCounter === 0) {
-                this.autoStartCounter = -1;
+            if(!autoStartScreens.includes(this.screen)) return this.setAutoStartCharge(0);
+            if(this.autoStartCharge < 0) return;
+            const charge = nextAutoStartCharge(this.autoStartCharge, power, this.autoStartPower());
+            if(charge >= autoStartSeconds) {
+                this.setAutoStartCharge(-1);
                 // the chosen ride decides: free rides start no workout
                 xf.dispatch('ui:ride:start');
-                xf.dispatch(`ui:autoStartCounter`, -1);
                 return;
             }
-            // update
-            if(power === 0) {
-                this.autoStartCounter = 3;
-                xf.dispatch(`ui:autoStartCounter`, this.autoStartCounter);
-            }
-            if(this.isAboveAutoStart(power)) {
-                this.autoStartCounter -= 1;
-                xf.dispatch(`ui:autoStartCounter`, this.autoStartCounter);
-            }
+            this.setAutoStartCharge(Math.max(0, charge));
         }
     }
+    // seconds charged towards the auto start, -1 once the ride has started
+    setAutoStartCharge(charge) {
+        if(this.autoStartCharge === charge) return;
+        this.autoStartCharge = charge;
+        xf.dispatch('watch:autoStartCharge', charge < 0 ? 0 : charge / autoStartSeconds);
+    }
     // a workout starts at the low edge of its first step, a free ride above 40 W
-    isAboveAutoStart(power) {
-        if(!equals(this.rideKind, 'workout')) return power > autoStartDefault;
-        return power >= autoStartWatts(this.workout, this.ftp, this.intensity);
+    autoStartPower() {
+        if(!equals(this.rideKind, 'workout')) return autoStartDefault + 1;
+        return autoStartWatts(this.workout, this.ftp, this.intensity);
     }
     start() {
         const self = this;
@@ -187,9 +186,8 @@ class Watch {
     startWorkout() {
         const self = this;
 
-        // in case of pressing play button during auto start countdown
-        this.autoStartCounter = -1;
-        xf.dispatch(`ui:autoStartCounter`, -1);
+        // in case of pressing play button while the auto start charges
+        this.setAutoStartCharge(-1);
 
         if(self.isWorkoutStarted() || (
             // check for intervalIndex allows for multiple workouts in one session
@@ -524,10 +522,22 @@ function setPowerTargets(step = {}, db) {
 // workout intensity: − and + in ERG during a workout. Every workout starts at 100 %.
 function setIntensity(value, db) {
     db.intensity = clampIntensity(value);
-    if(equals(db.watchStatus ?? 'stopped', 'stopped')) return;
+    if(equals(db.watchStatus ?? 'stopped', 'stopped')) return presetFirstStep(db);
     const step = db.workout?.intervals?.[db.intervalIndex]?.steps?.[db.stepIndex];
     if(exists(step)) setPowerTargets(step, db);
 }
+// Before the start the trainer already holds the first step's power target, so
+// pedalling meets ERG resistance and reaches the auto start power. A first step
+// without a power target keeps the current target: the handover starts with the ride.
+function presetFirstStep(db) {
+    if(!equals(db.screen, 'ready') || !equals(db.rideKind, 'workout') ||
+       !equals(db.watchStatus ?? 'stopped', 'stopped')) return;
+    const step = stepWithTerrain(db.workout?.intervals?.[0], 0);
+    if(!exists(step) || isFreeStep(step)) return;
+    setPowerTargets(step, db);
+}
+xf.reg('ride:preset', (_, db) => presetFirstStep(db));
+xf.reg('db:ftp', (_, db) => presetFirstStep(db));
 xf.reg('ui:intensity-set', (value, db) => setIntensity(value, db));
 xf.reg('ui:intensity-inc', (_, db) => setIntensity((db.intensity ?? 100) + intensityLimits.step, db));
 xf.reg('ui:intensity-dec', (_, db) => setIntensity((db.intensity ?? 100) - intensityLimits.step, db));
@@ -541,6 +551,7 @@ xf.reg('watch:started',   (x, db) => {
         db.lapStartTime = Date.now(); // if first lap
     }
 });
+xf.reg('watch:autoStartCharge', (charge, db) => db.autoStartCharge = charge);
 xf.reg('watch:paused',  (x, db) => db.watchStatus = 'paused');
 xf.reg('watch:stopped', (x, db) => db.watchStatus = 'stopped');
 

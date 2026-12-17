@@ -184,6 +184,21 @@ h1:focus { outline: none; }
 .btn--small { padding: 0 12px; font-size: .9rem; }
 .btn--large { min-height: 56px; font-size: 1.1rem; width: 100%; }
 .btn--icon { width: 44px; padding: 0; }
+/* Start ride: pedalling at the start power sweeps a dark fill in from the left, a second
+   per second; below it the fill drains back (watch.js). The fill repeats the label in
+   light text, clipped at the same edge, so the text flips colour exactly at the edge. */
+.btn--charge { position: relative; overflow: hidden; }
+start-charge { display: contents; }
+.start-charge--base, .start-charge--fill {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+.start-charge--fill {
+    position: absolute; inset: 0;
+    background: var(--bg); color: var(--text);
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path 1s linear;
+}
+@media (prefers-reduced-motion: reduce) { .start-charge--fill { transition: none; } }
 /* navigation, not an action: no box (like the app-bar home and the sheet close) */
 .btn--nav, .btn--back { border-color: transparent; }
 /* the arrow sits on the content's left edge */

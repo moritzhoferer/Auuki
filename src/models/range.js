@@ -68,6 +68,18 @@ function autoStartWatts(workout, ftp = 0, intensity = 100) {
     return low > 0 ? low : autoStartDefault;
 }
 
+// pedalling at the start power for this many seconds starts the ride; below it the
+// charge drains twice as fast, and stopping (0 W) empties it
+const autoStartSeconds = 10;
+const autoStartDrain   = 2;
+
+// Int (seconds charged), Int (watts), Int (start watts) -> Int (seconds charged)
+function nextAutoStartCharge(charge = 0, power = 0, startWatts = autoStartDefault) {
+    if(!(power > 0)) return 0;
+    if(power >= startWatts) return Math.min(autoStartSeconds, charge + 1);
+    return Math.max(0, charge - autoStartDrain);
+}
+
 // ERG target a free ride starts with: 35 % of FTP, rounded to 10 W
 // (the step of the power target buttons). Every rider has an FTP, set by hand
 // or loaded from a connected app; 200 W, the default, stands in for a missing one.
@@ -171,4 +183,5 @@ export {
     rangeStatus,
     gaugePosition,
     TimeInRange,
+    autoStartSeconds, nextAutoStartCharge,
 };
