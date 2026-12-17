@@ -1,4 +1,5 @@
-import { equals, exists, first, expect, compose2, time, print, } from '../functions.js';
+import { equals, exists, first, expect, compose2, time, print, xf, } from '../functions.js';
+import { speedLogEnabled } from '../speed-log.js';
 import { Characteristic } from './characteristic.js';
 import { Service, serviceToString, gattListToObject, } from './service.js';
 import FTMS from './ftms/ftms.js';
@@ -547,6 +548,22 @@ function Connectable(args = {}) {
             typeof navigator.bluetooth?.getDevices === 'function';
     }
 
+    // Speed-source log (speed-log.js): the trainer's Cycling Power measurements, for their
+    // wheel revolutions. Notifications only, never its control point, and only with the log on.
+    async function setupWheelLog(hasPower) {
+        if(!hasPower || !speedLogEnabled()) return;
+        try {
+            services['wheelLog'] = CPS({
+                service: getService(uuids.cyclingPower),
+                onData: (data) => xf.dispatch('ble:controllable:cps', data),
+            });
+            await services.wheelLog.setup();
+            print.log('ble: speedlog: reading the trainer power service');
+        } catch(e) {
+            print.warn(`ble: speedlog: no power service measurements: ${e}`);
+        }
+    }
+
     // check what services got collected from the device
     // execute a fallthrough logic to determine:
     // - deviceType
@@ -641,6 +658,7 @@ function Connectable(args = {}) {
                     onData: onData,
                 });
                 let res = await services.trainer.setup();
+                await setupWheelLog(hasPower);
                 return res;
             }
 
@@ -650,6 +668,7 @@ function Connectable(args = {}) {
                     onData: onData,
                 });
                 let res = await services.trainer.setup();
+                await setupWheelLog(hasPower);
                 return res;
             }
 

@@ -288,14 +288,14 @@ function DataPage16() {
     const length = 8;
     const architecture = true;
 
-    // elapsedTime
-    // distance
-    // speed
-    // heartRate
+    // byte 4-5: speed in 0.001 m/s, byte 7 bit 3: the speed is virtual (made from power),
+    // not the trainer's wheel. km/h, as FTMS gives it.
     function decode(dataview, start = 4, end = length) {
+        const speed        = dataview.getUint16(start+4, architecture) * 0.001 * 3.6;
+        const virtualSpeed = ((dataview.getUint8(start+7) >> 3) & 1) === 1;
         return {
-            speed: 0,
-            heartRate: 0,
+            speed: Math.round(speed * 100) / 100,
+            virtualSpeed,
         };
     }
 

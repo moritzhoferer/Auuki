@@ -3,6 +3,7 @@ import { models } from '../models/models.js';
 import Connectable from './connectable.js';
 import { webBle } from './web-ble.js';
 import { Device, Status, ControlMode, } from './enums.js';
+import { speedLogEnabled } from '../speed-log.js';
 
 function ReactiveConnectable(args = {}) {
     // config
@@ -107,8 +108,11 @@ function ReactiveConnectable(args = {}) {
         xf.dispatch(`${getIdentifier()}:measures`, measures);
     }
 
+    const speedLog = speedLogEnabled();
+
     function onData(data) {
         detectMeasures(data);
+        if(speedLog && equals(deviceType, Device.controllable)) xf.dispatch(`${identifier}:data`, data);
 
         if('wheelRevsPerSecond' in data && models.sources.isSource('speed', identifier)) {
             xf.dispatch(`speed`, data.wheelRevsPerSecond * models.tyre.circumference());
