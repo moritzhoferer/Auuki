@@ -14,6 +14,7 @@ class Handover {
     constructor() {
         this.mode       = ControlMode.erg;
         this.speed      = 0;         // what the trainer reports: in ERG often made from power
+        this.speedReal  = false;     // the trainer says its speed is the flywheel's (FE-C)
         this.wheel      = 0;         // a wheel speed sensor, when it is the speed source
         this.trainerId  = undefined;
         this.weight     = 75;
@@ -42,12 +43,14 @@ class Handover {
     init() {
         xf.sub('db:mode',        mode  => this.onMode(mode));
         xf.sub('ble:controllable:speed', speed => { this.speed = speed; });
+        xf.sub('ble:controllable:speedReal', real => { this.speedReal = real; });
         xf.sub('ble:controllable:connected', id => {
             if(id !== this.trainerId) this.gear = restoreGear(id);
             this.trainerId = id;
         });
         xf.sub('ble:controllable:disconnected', () => {
             this.speed = 0;
+            this.speedReal = false;
             this.trainerId = undefined;
             if(this.switched) this.corrected = true;
         });
@@ -157,9 +160,11 @@ class Handover {
                                        speed: this.speed, weight: this.weight});
         return exists(delta) ? clampSlope(this.slope + delta) : null;
     }
-    // the wheel speed (m/s): a wheel sensor, else cadence × the learned gear
+    // the wheel speed (m/s): a wheel sensor, the trainer's flywheel when it says its speed
+    // is real, else cadence × the learned gear
     wheelSpeed(cadence) {
         if(this.hasWheel && this.wheelSensor > 1) return this.wheelSensor;
+        if(this.speedReal && this.speed > 1) return this.speed;
         return wheelSpeed({gear: this.gear, cadence});
     }
     ergCadenceNow() {
@@ -203,6 +208,7 @@ class Handover {
     end() {
         this.step = undefined;
         this.next = undefined;
+        this.cadences = [];
         this.release();
         this.reset();
         this.cue('none', 0);

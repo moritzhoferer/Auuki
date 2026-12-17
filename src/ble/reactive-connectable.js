@@ -126,6 +126,11 @@ function ReactiveConnectable(args = {}) {
             xf.dispatch(`cadence`, data.cadence);
         }
 
+        // FE-C says whether its speed is the flywheel's or made from power
+        if('virtualSpeed' in data && equals(deviceType, Device.controllable)) {
+            xf.dispatch(`${identifier}:speedReal`, !data.virtualSpeed);
+        }
+
         if('speed' in data) {
             const speed = models.speed.kmhToMps(data.speed);
             if(equals(deviceType, Device.controllable)) xf.dispatch(`${identifier}:speed`, speed);

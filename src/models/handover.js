@@ -8,9 +8,10 @@
 //          resistance stays the same, nothing to spin out into, no ramp after it
 //     0 s  nothing changes: the rider sets the pace with legs and gears
 //
-// The wheel speed is cadence × the rider's gear (metres per crank turn), not the speed the
-// trainer reports in ERG: many trainers make that one from power, and on it the "matched"
-// slope is always a flat road. The gear is learned whenever the trainer rides a slope
+// The wheel speed is the trainer's flywheel speed when the trainer says it is real (FE-C,
+// virtual-speed flag off: it follows every shift in ERG). Otherwise cadence × the rider's gear
+// (metres per crank turn), not the speed the trainer reports in ERG: many trainers make that
+// one from power, and on it the "matched" slope is always a flat road. The gear is learned whenever the trainer rides a slope
 // (power, cadence and slope settled: the speed of the road is the wheel's speed) and kept
 // per trainer for the next ride. A wheel speed sensor, when connected, is the wheel speed.
 //

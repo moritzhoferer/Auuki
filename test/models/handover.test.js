@@ -379,6 +379,38 @@ describe('handover', () => {
         expect(Math.abs(roadPower(slopes.at(-1), wheelKmh(88)) - 194)).toBeLessThan(194 * 0.03);
     });
 
+    test('a trainer that says its speed is the flywheel (FE-C): that speed, every gear', () => {
+        // the speed log of 2026-12-17: 120 W in ERG, the FE-C speed follows each shift
+        xf.dispatch('ble:controllable:speedReal', true);
+        for(const [kmh, rpm] of [[19.5, 60], [27.6, 69], [37.3, 71]]) {
+            slopes = []; modes = [];
+            xf.dispatch('ble:controllable:speed', kmh / 3.6);
+            set({cadence: rpm});
+            xf.dispatch('handover:step', {step: {duration: 90, power: 0.5}, next: {duration: 60, power: 0}});
+            ride(8, 8, 120);
+            expect(slopes).toEqual([matchedSlope({power: 120, speed: kmh / 3.6, weight: 75})]);
+            // straight to it, no correction after
+            ride(7, 1, 90);
+            expect(slopes.length).toBe(1);
+            xf.dispatch('watch:stopped');
+        }
+        // a big gear at 120 W is a descent, a light one a climb: the same resistance either way
+        expect(matchedSlope({power: 120, speed: 37.3 / 3.6, weight: 75})).toBeLessThan(0);
+        expect(matchedSlope({power: 120, speed: 19.5 / 3.6, weight: 75})).toBeGreaterThan(0);
+    });
+
+    test('a trainer speed made from power is not taken as the wheel', () => {
+        xf.dispatch('ble:controllable:speedReal', false);
+        xf.dispatch('ble:controllable:speed', 31 / 3.6);
+        set({cadence: 88});
+        backupGear('trainer-a', gear);
+        xf.dispatch('ble:controllable:disconnected');
+        xf.dispatch('ble:controllable:connected', 'trainer-a');
+        xf.dispatch('handover:step', {step: {duration: 90, power: 0.65}, next: {duration: 60, power: 0}});
+        ride(8, 8, 194);
+        expect(slopes.at(-1)).toBe(matchedSlope({power: 194, speed: wheelKmh(88) / 3.6, weight: 75}));
+    });
+
     test('a wheel speed sensor is the wheel speed', () => {
         set({sources: {virtualState: 'speed'}, speed: 22 / 3.6, cadence: 88});
         xf.dispatch('handover:step', {step: {duration: 90, power: 0.65}, next: {duration: 60, power: 0}});

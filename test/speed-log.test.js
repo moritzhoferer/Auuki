@@ -53,3 +53,14 @@ describe('FE-C over BLE, page 16', () => {
         expect(messages.dataPage16.decode(page(0b00111000)).virtualSpeed).toBe(true);
     });
 });
+
+import { message as fecMessage } from '../src/ble/fec/message.js';
+
+describe('FE-C over BLE, a page without a decoder', () => {
+    test('the trainer echoes a control page (49, target power): read as nothing, no error', () => {
+        const view = new DataView(new Uint8Array(
+            [0xA4, 9, 0x4F, 5, 49, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x20, 0x03, 0]).buffer);
+        expect(() => fecMessage.decode(view)).not.toThrow();
+        expect(fecMessage.decode(view)).toEqual({dataPage: 49});
+    });
+});
