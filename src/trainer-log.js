@@ -17,7 +17,8 @@ import { exists, xf } from './functions.js';
 //             cpsRevsPerS / cpsKmh (wheel revolutions of the trainer's power service, on a
 //             2.096 m wheel: relative, the scale is arbitrary), res (FTMS resistance level)
 //   handover  phase and seconds of the lead-in, the slope a switch sent and where its wheel
-//             speed came from, the trainer road learned so far (models/trainer-road.js)
+//             speed came from, the trainer road learned so far (models/trainer-road.js) and
+//             whether the trainer's speed in ERG was found to follow its flywheel
 //   raw       every value the trainer sent in that second, by source: trainer.<field> (FTMS or
 //             Wahoo), fec<page>.<field> (FE-C), cps.<field> (the power service, read only)
 //
@@ -48,7 +49,7 @@ const columns = [
     'power', 'cadence', 'heartRate', 'appVirtualKmh',
     'ftmsSpeed', 'ftmsPackets', 'ftmsWithSpeed', 'fecSpeed', 'fecVirtual', 'cpsRevsPerS', 'cpsKmh', 'res',
     'phase', 'phaseSeconds', 'switchSlope', 'switchSource', 'switchKmh', 'switchPower',
-    'roadWind', 'roadCrr', 'roadSamples',
+    'roadWind', 'roadCrr', 'roadSamples', 'speedIsFlywheel',
 ];
 
 // the fields shown on the console line, every second
@@ -79,7 +80,7 @@ function TrainerLog() {
     const wheel  = {cps: WheelRevs(), trainer: WheelRevs()};
     let second   = {};
     let raw      = {};
-    let handover = {phase: 'none', seconds: 0, road: null};
+    let handover = {phase: 'none', seconds: 0, road: null, flywheel: null};
 
     function reset() {
         second = {ftmsPackets: 0, ftmsWithSpeed: 0};
@@ -159,6 +160,7 @@ function TrainerLog() {
             roadWind:         road?.wind,
             roadCrr:          road?.crr,
             roadSamples:      road?.samples,
+            speedIsFlywheel:  handover.flywheel,
         };
         rows.push(row);
         raws.push(raw);
@@ -198,6 +200,7 @@ function TrainerLog() {
         xf.sub('handover:cue',    ({phase, seconds}) => { handover.phase = phase; handover.seconds = seconds; });
         xf.sub('handover:switch', onSwitch);
         xf.sub('handover:road',   road => { handover.road = road; });
+        xf.sub('handover:flywheel', x => { handover.flywheel = x; });
         xf.sub('watch:stopped', download);
         setInterval(onSecond, 1000);
         console.log('trainerlog on:', consoleColumns.join(','));

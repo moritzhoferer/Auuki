@@ -485,16 +485,16 @@ let workouts = [
 `<workout_file>
     <author>Auuki</author>
     <name>Free Ride Transition Check</name>
-    <category>Technique</category>
-    <description>Start in ERG. Ride three rounds of 90 seconds in Zone 2 and one minute at your own pace. During the handover cue, choose a gear and hold your cadence steady until the free minute starts. Then aim for mid-Zone 3, about 81% of FTP. Check that ERG returns after each free minute.</description>
+    <category>Development</category>
+    <description>For testing the switch from ERG to free riding, with the trainer log on. Three rounds: one minute in ERG, then one free minute. In each ERG minute shift to a different gear on the rear, so the rounds cover slow and fast speeds. When the free minute starts, keep that gear and your cadence and don't shift. Don't chase a power: how the power moves shows whether the switch matched.</description>
     <sportType>bike</sportType>
     <workout>
-        <SteadyState Duration="90" Power="0.65"/>
-        <FreeRide Duration="60"><textevent timeoffset="0" message="Free 1 of 3: aim for 81% of FTP"/></FreeRide>
-        <SteadyState Duration="90" Power="0.65"/>
-        <FreeRide Duration="60"><textevent timeoffset="0" message="Free 2 of 3: aim for 81% of FTP"/></FreeRide>
-        <SteadyState Duration="90" Power="0.65"/>
-        <FreeRide Duration="60"><textevent timeoffset="0" message="Free 3 of 3: aim for 81% of FTP"/></FreeRide>
+        <SteadyState Duration="60" Power="0.65"><textevent timeoffset="0" message="Round 1 of 3: pick a gear on the rear"/></SteadyState>
+        <FreeRide Duration="60"><textevent timeoffset="0" message="Free 1 of 3: keep gear and cadence, don't shift"/></FreeRide>
+        <SteadyState Duration="60" Power="0.65"><textevent timeoffset="0" message="Round 2 of 3: shift to a different gear on the rear"/></SteadyState>
+        <FreeRide Duration="60"><textevent timeoffset="0" message="Free 2 of 3: keep gear and cadence, don't shift"/></FreeRide>
+        <SteadyState Duration="60" Power="0.65"><textevent timeoffset="0" message="Round 3 of 3: shift to a different gear on the rear"/></SteadyState>
+        <FreeRide Duration="60"><textevent timeoffset="0" message="Free 3 of 3: keep gear and cadence, don't shift"/></FreeRide>
     </workout>
 </workout_file>`,
 `<workout_file>

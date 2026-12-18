@@ -5,7 +5,8 @@
 import { xf } from '../../src/functions.js';
 import { isFreeStep, leadInPhase, matchedSlope, needsCorrection, slopeCorrection,
          roadSpeed, development, gearSlope, settledPower, handoverText, freeSteps,
-         wheelSpeed, learnedGear, restoreGear, backupGear, road, } from '../../src/models/handover.js';
+         wheelSpeed, learnedGear, restoreGear, backupGear, road, ergStretch, speedFollowsFlywheel,
+         } from '../../src/models/handover.js';
 import { Handover } from '../../src/handover.js';
 import { windResistance } from '../../src/physics.js';
 
@@ -145,6 +146,24 @@ describe('gear from power and cadence', () => {
         expect(restoreGear('trainer-a')).toBe(4.22);
         expect(restoreGear('trainer-b')).toBeNull();
         localStorage.clear();
+    });
+});
+
+describe('a trainer speed in ERG: the flywheel or made from power', () => {
+    const steady = (power, kmh) => Array.from({length: 6}, () => ({power, speed: kmh / 3.6}));
+
+    test('a steady stretch: power and speed hold for 6 s', () => {
+        expect(ergStretch(steady(130, 26))).toEqual({power: 130, speed: expect.closeTo(26 / 3.6, 5)});
+        expect(ergStretch([...steady(130, 26).slice(1), {power: 160, speed: 26 / 3.6}])).toBeNull();
+        expect(ergStretch([...steady(130, 26).slice(1), {power: 130, speed: 28 / 3.6}])).toBeNull();
+        expect(ergStretch(steady(130, 26).slice(1))).toBeNull();
+    });
+
+    test('the same power at speeds more than 15 % apart: the flywheel', () => {
+        expect(speedFollowsFlywheel([{power: 130, speed: 26}, {power: 131, speed: 18}])).toBe(true);
+        // made from power: one speed for one power, another only for another power
+        expect(speedFollowsFlywheel([{power: 130, speed: 26}, {power: 131, speed: 25.5}])).toBe(false);
+        expect(speedFollowsFlywheel([{power: 130, speed: 26}, {power: 200, speed: 31}])).toBe(false);
     });
 });
 
@@ -411,6 +430,31 @@ describe('handover', () => {
         xf.dispatch('handover:step', {step: {duration: 90, power: 0.65}, next: {duration: 60, power: 0}});
         ride(5, 5, 194);
         expect(slopes.at(-1)).toBe(matchedSlope({power: 194, speed: wheelKmh(88) / 3.6, weight: 75}));
+    });
+
+    test('a speed that follows the gear in ERG is the flywheel: the Kickr Core of 2026-12-18', () => {
+        // FTMS has no flag for it. In ERG at 130 W the speed was 26 km/h, then 18 after a shift.
+        const flags = [];
+        xf.sub('handover:flywheel', x => flags.push(x));
+        xf.dispatch('ble:controllable:speedReal', false);
+        backupGear('trainer-a', 6);
+        xf.dispatch('ble:controllable:disconnected');
+        xf.dispatch('ble:controllable:connected', 'trainer-a');
+        set({cadence: 89});
+        const erg = (kmh, seconds) => {
+            xf.dispatch('ble:controllable:speed', kmh / 3.6);
+            for(let s = 0; s < seconds; s++) { set({power1s: 130}); xf.dispatch('watch:elapsed', 0); }
+        };
+        erg(26, 30);
+        expect(flags.at(-1)).toBe(false);
+        erg(18.6, 12);
+        expect(flags.at(-1)).toBe(true);
+        expect(localStorage.getItem('handoverFlywheel:trainer-a')).toBe('1');
+
+        // the switch takes the real 18.6 km/h, not the 6 m gear of the last free step (33 km/h)
+        xf.dispatch('handover:step', {step: {duration: 60, power: 0.5}, next: {duration: 60, power: 0}});
+        ride(5, 5, 130);
+        expect(slopes.at(-1)).toBe(matchedSlope({power: 130, speed: 18.6 / 3.6, weight: 75}));
     });
 
     test('the trainer road is learned on a slope and the switch matches it', () => {

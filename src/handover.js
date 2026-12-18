@@ -2,7 +2,8 @@ import { equals, exists, xf } from './functions.js';
 import { ControlMode } from './ble/enums.js';
 import { leadIn, isFreeStep, leadInPhase, matchedSlope, clampSlope, needsCorrection,
          slopeCorrection, development, gearSlope, settledPower, wheelSpeed, learnedGear,
-         restoreGear, backupGear, sentRoad, road,
+         restoreGear, backupGear, sentRoad, road, flywheel, ergStretch, speedFollowsFlywheel,
+         restoreFlywheel, backupFlywheel,
        } from './models/handover.js';
 import { steadyStretch, addSample, solveRoad, restoreRoadFit, backupRoadFit,
        } from './models/trainer-road.js';
@@ -17,6 +18,9 @@ class Handover {
         this.mode       = ControlMode.erg;
         this.speed      = 0;         // what the trainer reports: in ERG often made from power
         this.speedReal  = false;     // the trainer says its speed is the flywheel's (FE-C)
+        this.flywheel   = false;     // learned: its speed in ERG follows the gear (FTMS)
+        this.ergSeconds = [];        // the last seconds in ERG, and the steady stretches of them
+        this.ergStretches = [];
         this.wheel      = 0;         // a wheel speed sensor, when it is the speed source
         this.trainerId  = undefined;
         this.weight     = 75;
@@ -52,9 +56,12 @@ class Handover {
         xf.sub('ble:controllable:connected', id => {
             if(id !== this.trainerId) {
                 this.gear    = restoreGear(id);
+                this.flywheel = restoreFlywheel(id);
+                this.ergStretches = [];
                 this.roadFit = restoreRoadFit(id);
                 this.road    = solveRoad(this.roadFit, road.crr);
                 xf.dispatch('handover:road', this.road);
+                xf.dispatch('handover:flywheel', this.flywheel);
             }
             this.trainerId = id;
         });
@@ -62,6 +69,7 @@ class Handover {
             backupRoadFit(this.trainerId, this.roadFit);
             this.speed = 0;
             this.speedReal = false;
+            this.flywheel = false;
             this.trainerId = undefined;
             if(this.switched) this.corrected = true;
         });
@@ -100,8 +108,10 @@ class Handover {
         this.cadences = [...this.cadences, this.cadence].slice(-3);
         if(!this.onSlopeRoad()) {
             this.ridden = [];
+            this.learnFlywheel();
             return;
         }
+        this.ergSeconds = [];
         const second = {power: this.power, cadence: this.cadence, slope: this.slopeNow, speed: this.slopeSpeed()};
         this.ridden = [...this.ridden, second].slice(-12);
         this.learnRoad();
@@ -109,6 +119,19 @@ class Handover {
         if(!exists(gear)) return;
         this.gear = gear;
         backupGear(this.trainerId, gear);
+    }
+    // ERG at the same power in different gears: does the trainer's speed follow the gear?
+    learnFlywheel() {
+        if(!this.isErg() || this.flywheel) return;
+        this.ergSeconds = [...this.ergSeconds, {power: this.power, speed: this.speed}].slice(-flywheel.window);
+        const stretch = ergStretch(this.ergSeconds);
+        if(!exists(stretch)) return;
+        this.ergSeconds = [];
+        this.ergStretches = [...this.ergStretches, stretch].slice(-flywheel.keep);
+        if(!speedFollowsFlywheel(this.ergStretches)) return;
+        this.flywheel = true;
+        backupFlywheel(this.trainerId);
+        xf.dispatch('handover:flywheel', true);
     }
     // a steady stretch once the trainer settled on the slope: one more second of its road
     learnRoad() {
@@ -196,7 +219,7 @@ class Handover {
     // it says its speed is real, else cadence × the learned gear
     wheelSpeed(cadence) {
         if(this.hasWheel && this.wheelSensor > 1) return {speed: this.wheelSensor, source: 'wheel-sensor'};
-        if(this.speedReal && this.speed > 1) return {speed: this.speed, source: 'trainer-flywheel'};
+        if((this.speedReal || this.flywheel) && this.speed > 1) return {speed: this.speed, source: 'trainer-flywheel'};
         const speed = wheelSpeed({gear: this.gear, cadence});
         return exists(speed) ? {speed, source: 'gear'} : null;
     }

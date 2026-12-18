@@ -190,6 +190,45 @@ function freeSteps(workout) {
     };
 }
 
+// ERG holds one power whatever the gear: a speed made from power stays with the power, the
+// flywheel's follows the gear. FE-C says which it is; FTMS cannot, so it is learned: two
+// steady stretches at the same power more than this far apart in speed are the flywheel's.
+const flywheel = {
+    window:      6,    // seconds of one steady stretch in ERG
+    powerSpread: 0.05, // power within a stretch, and between two at the same power
+    speedSpread: 0.03, // speed within a stretch
+    apart:       1.15, // speeds of two stretches at the same power
+    keep:        30,   // stretches kept
+};
+
+// [{power, speed}] (the last seconds in ERG) -> {power, speed} | null, a steady stretch
+function ergStretch(seconds = []) {
+    const last = seconds.slice(-flywheel.window);
+    if(last.length < flywheel.window) return null;
+    if(!last.every(s => s.power > 50 && s.speed > 1)) return null;
+    const spread = (key) => Math.max(...last.map(s => s[key])) / Math.min(...last.map(s => s[key])) - 1;
+    if(spread('power') > flywheel.powerSpread || spread('speed') > flywheel.speedSpread) return null;
+    const mean = (key) => last.reduce((a, s) => a + s[key], 0) / last.length;
+    return {power: mean('power'), speed: mean('speed')};
+}
+
+// [{power, speed}] -> Bool, the trainer's speed follows its flywheel, not its power
+function speedFollowsFlywheel(stretches = []) {
+    return stretches.some((a, i) => stretches.slice(i + 1).some(b =>
+        Math.abs(a.power - b.power) / Math.max(a.power, b.power) <= flywheel.powerSpread &&
+        Math.max(a.speed, b.speed) / Math.min(a.speed, b.speed) > flywheel.apart));
+}
+
+function restoreFlywheel(trainerId) {
+    if(!trainerId) return false;
+    try { return globalThis.localStorage?.getItem(`handoverFlywheel:${trainerId}`) === '1'; } catch(e) { return false; }
+}
+
+function backupFlywheel(trainerId) {
+    if(!trainerId) return;
+    try { globalThis.localStorage?.setItem(`handoverFlywheel:${trainerId}`, '1'); } catch(e) { return; }
+}
+
 // the rider's last gear on this trainer, for the first handover of the next ride
 function restoreGear(trainerId) {
     if(!trainerId) return null;
@@ -225,4 +264,9 @@ export {
     learnedGear,
     restoreGear,
     backupGear,
+    flywheel,
+    ergStretch,
+    speedFollowsFlywheel,
+    restoreFlywheel,
+    backupFlywheel,
 };
