@@ -8,6 +8,7 @@ import { isFreeStep, leadInPhase, matchedSlope, needsCorrection, slopeCorrection
          wheelSpeed, learnedGear, restoreGear, backupGear, road, ergStretch, speedFollowsFlywheel,
          } from '../../src/models/handover.js';
 import { Handover } from '../../src/handover.js';
+import { addSample, backupRoadFit } from '../../src/models/trainer-road.js';
 import { windResistance } from '../../src/physics.js';
 
 // the power the road model gives at this slope and speed, the inverse of matchedSlope
@@ -348,6 +349,20 @@ describe('handover', () => {
     const gear = 4.22;
     const wheelKmh = (rpm, metres = gear) => metres * rpm / 60 * 3.6;
     // a free step on 3.1 % at 90 rpm: the trainer gives what the road asks at the wheel speed
+    // the trainer rode the road the app sends and it was learned: no safety net needed
+    const knownRoad = () => {
+        let fit = null;
+        for(let i = 0; i < 40; i++) {
+            const v = (15 + (i * 7) % 24) / 3.6, grade = [2.6, 1.1, -0.2][i % 3];
+            const power = v * (75 + road.equipment) * road.g * (road.crr + grade / 100) + road.wind * v ** 3;
+            fit = addSample(fit, {power, speed: v, grade, mass: 75 + road.equipment});
+        }
+        // a disconnect keeps the road the trainer had: set it after
+        xf.dispatch('ble:controllable:disconnected');
+        backupRoadFit('trainer-a', fit);
+        xf.dispatch('ble:controllable:connected', 'trainer-a');
+    };
+
     const rideFree = (seconds, rpm = 90, slope = 3.1) => {
         set({cadence: rpm});
         xf.dispatch('ui:slope-target-set', slope);
@@ -373,8 +388,7 @@ describe('handover', () => {
 
     test('with a gear: straight to the slope that holds the ERG power at the wheel speed, no ramp', () => {
         backupGear('trainer-a', gear);
-        xf.dispatch('ble:controllable:disconnected');
-        xf.dispatch('ble:controllable:connected', 'trainer-a');
+        knownRoad();
         xf.dispatch('ble:controllable:speed', 31 / 3.6);   // made from power: ignored
         set({cadence: 88});
         xf.dispatch('handover:step', {step: {duration: 90, power: 0.65}, next: {duration: 60, power: 0}});
@@ -400,8 +414,35 @@ describe('handover', () => {
         expect(Math.abs(roadPower(slopes.at(-1), wheelKmh(88)) - 194)).toBeLessThan(194 * 0.03);
     });
 
+    test('a road not learned yet: the power on the slope corrects it once (Kickr Core numbers)', () => {
+        // the trainer rides 0.07 kg/m of air where the app sends 0.26
+        const kickr = (slope, kmh) => {
+            const v = kmh / 3.6;
+            return v * (75 + road.equipment) * road.g * (road.crr + slope / 100) + 0.07 * v ** 3;
+        };
+        const switches = [];
+        xf.sub('handover:switch', x => switches.push(x));
+        xf.dispatch('ble:controllable:speedReal', true);
+        xf.dispatch('ble:controllable:speed', 27.6 / 3.6);
+        set({cadence: 92});
+        xf.dispatch('handover:step', {step: {duration: 60, power: 0.5}, next: {duration: 60, power: 0}});
+        ride(5, 5, 129);
+        // on the road sent: far too light, the trainer gives about a third of the ERG power
+        const first = slopes.at(-1);
+        expect(kickr(first, 27.6)).toBeLessThan(129 * 0.5);
+        ride(4, 3, (slope) => kickr(slope, 27.6));
+        // corrected at −3 s to where this trainer gives the ERG power, and said so
+        expect(slopes.length).toBe(2);
+        expect(Math.abs(kickr(slopes.at(-1), 27.6) - 129)).toBeLessThan(129 * 0.05);
+        expect(switches.at(-1).source).toBe('correction');
+        // on it: no second correction
+        ride(2, 1, (slope) => kickr(slope, 27.6));
+        expect(slopes.length).toBe(2);
+    });
+
     test('a trainer that says its speed is the flywheel (FE-C): that speed, every gear', () => {
         // the trainer log of 2026-12-17: 120 W in ERG, the FE-C speed follows each shift
+        knownRoad();
         xf.dispatch('ble:controllable:speedReal', true);
         for(const [kmh, rpm] of [[19.5, 60], [27.6, 69], [37.3, 71]]) {
             slopes = []; modes = [];

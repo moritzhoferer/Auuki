@@ -23,6 +23,7 @@
 
 import { exists } from '../functions.js';
 import { windResistance } from '../physics.js';
+import { roadLimits } from './trainer-road.js';
 
 const leadIn = {
     gear:   10, // seconds before the free step: the cue, keep your gear
@@ -170,6 +171,19 @@ function slopeCorrection({measured, expected, speed: v, weight} = {}) {
     return round1((expected - measured) / (v * mass * road.g) * 100);
 }
 
+// {measured: W, speed: m/s, grade: %, expected: W, ergSpeed: m/s, weight: kg} -> Number | null,
+// the safety net while the trainer's road is not learned yet: the power the rider meets on the
+// slope at the wheel speed shows how much air the trainer really applies (all the difference
+// is taken as air: on the trainers measured it was), then the slope at which the ERG power holds
+// at the ERG wheel speed on that road
+function roadCorrection({measured, speed: v, grade, expected, ergSpeed, weight} = {}) {
+    if(!(v > 1) || !(ergSpeed > 1) || !(measured > 0) || !(expected > 0) || !Number.isFinite(grade)) return null;
+    const mass = (weight ?? 75) + road.equipment;
+    const air  = (measured - v * mass * road.g * (grade / 100 + road.crr)) / v ** 3;
+    const wind = clamp(roadLimits.wind.min, roadLimits.wind.max, air);
+    return matchedSlope({power: expected, speed: ergSpeed, weight, trainer: {crr: road.crr, wind}});
+}
+
 // the cue in the pacing box status line
 function handoverText(phase, seconds) {
     // short: one line in the narrowest pacing box
@@ -254,6 +268,7 @@ export {
     clampSlope,
     needsCorrection,
     slopeCorrection,
+    roadCorrection,
     roadSpeed,
     development,
     settledPower,
