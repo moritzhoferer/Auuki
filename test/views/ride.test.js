@@ -63,7 +63,7 @@ describe('<pacing-box>', () => {
                handover: {phase: 'gear', seconds: 12}});
         await frame();
         const $status = box.querySelector('.rp-pacing--status');
-        expect($status.textContent).toBe('◆ Free in 12 s · shift now');
+        expect($status.textContent).toBe('◆ Free in 12 s · keep your gear');
         expect(box.hasAttribute('data-handover')).toBe(true);
         expect(box.dataset.zone).toBe('in');
 

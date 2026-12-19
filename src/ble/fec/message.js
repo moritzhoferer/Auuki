@@ -68,7 +68,8 @@ function AcknowledgedData() {
     }
 
     function decodeDataPage(dataview, dataPage) {
-        return messages[`dataPage${dataPage}`]?.decode(dataview, 4, 12) ?? {};
+        // control pages the trainer echoes (48 to 55) have no decoder: nothing to read
+        return messages[`dataPage${dataPage}`]?.decode?.(dataview, 4, 12) ?? {};
     }
 
     return Object.freeze({

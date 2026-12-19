@@ -3,7 +3,7 @@
 //
 
 import { getBits, dataviewToArray, print, } from '../../functions.js';
-import { windResistance } from '../../physics.js';
+import { windResistanceSent } from '../../physics.js';
 
 function applyDefinition(field, value) {
     const _value = value ?? field.default;
@@ -63,7 +63,7 @@ function DataPage50() {
         reserved2:      {size: 1, type: 'Uint8', default: 0,},
         reserved3:      {size: 1, type: 'Uint8', default: 0,},
         reserved4:      {size: 1, type: 'Uint8', default: 0,},
-        windResistance: {size: 1, type: 'Uint8', default: windResistance, resolution: 0.01,},
+        windResistance: {size: 1, type: 'Uint8', default: windResistanceSent, resolution: 0.01,},
         windSpeed:      {size: 1, type: 'Uint8', default: 0, resolution: 1, offset: 127},
         draftingFactor: {size: 1, type: 'Uint8', default: 1.0, resolution: 0.01,},
     };
@@ -288,14 +288,22 @@ function DataPage16() {
     const length = 8;
     const architecture = true;
 
-    // elapsedTime
-    // distance
-    // speed
-    // heartRate
+    // byte 4-5: speed in 0.001 m/s, byte 7 bit 3: the speed is virtual (made from power),
+    // not the trainer's wheel. km/h, as FTMS gives it. The rest under names nothing else
+    // reads (the trainer log): elapsed (0.25 s, rolls over at 64 s), distance (m, rolls over at
+    // 256), heart rate (0xFF: none) and the FE state (1 off, 2 ready, 3 in use, 4 finished).
     function decode(dataview, start = 4, end = length) {
+        const speed        = dataview.getUint16(start+4, architecture) * 0.001 * 3.6;
+        const flags        = dataview.getUint8(start+7);
+        const virtualSpeed = ((flags >> 3) & 1) === 1;
+        const heartRate    = dataview.getUint8(start+6);
         return {
-            speed: 0,
-            heartRate: 0,
+            speed: Math.round(speed * 100) / 100,
+            virtualSpeed,
+            fecElapsed:   dataview.getUint8(start+2) * 0.25,
+            fecDistance:  dataview.getUint8(start+3),
+            fecHeartRate: heartRate === 0xFF ? null : heartRate,
+            feState:      flags >> 4,
         };
     }
 
@@ -320,16 +328,26 @@ function DataPage25() {
         status:           {size: 0.5, type: 'Uint4',},
     };
 
+    // byte 6 bits 4-7: trainer status (bit 0 power calibration, 1 resistance calibration,
+    // 2 user configuration required), byte 7 bits 0-1: the ERG target power limits
+    // (0 at target, 1 speed too low, 2 speed too high, 3 undetermined), bits 4-7: FE state.
     function decode(dataview, start = 4, end = length) {
         const dataPage  = dataview.getUint8( start+0, architecture);
         const cadence   = dataview.getUint8( start+2, architecture) ?? 0;
         const combined1 = dataview.getUint16(start+5, architecture);
         const power     = getBits(0, 12, combined1) ?? 0;
+        const status    = dataview.getUint8(start+6) >> 4;
+        const flags     = dataview.getUint8(start+7);
 
         return {
             dataPage,
             cadence,
             power,
+            fecEventCount:       dataview.getUint8(start+1),
+            fecAccumulatedPower: dataview.getUint16(start+3, architecture),
+            trainerStatus:       status,
+            targetPowerLimits:   flags & 0b11,
+            feState:             flags >> 4,
         };
     }
 

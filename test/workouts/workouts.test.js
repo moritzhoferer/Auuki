@@ -64,8 +64,8 @@ test('Free Ride Transition Check gives ERG three complete handovers', () => {
     const steps = intervals.flatMap(interval => interval.steps);
     const freeSteps = steps.map((step, index) => isFreeStep(step) ? index : -1).filter(index => index >= 0);
 
-    // no warm-up or cool-down: three rounds of 90 s ERG and one free minute
-    expect(steps.reduce((total, step) => total + step.duration, 0)).toBe(7 * 60 + 30);
+    // no warm-up or cool-down: three rounds of one ERG minute, each in another gear, and one free minute
+    expect(steps.reduce((total, step) => total + step.duration, 0)).toBe(6 * 60);
     expect(steps.map(step => isFreeStep(step))).toEqual([false, true, false, true, false, true]);
     expect(freeSteps.map(index => steps[index].duration)).toEqual([60, 60, 60]);
     for(const index of freeSteps) {
@@ -73,5 +73,8 @@ test('Free Ride Transition Check gives ERG three complete handovers', () => {
         expect(steps[index - 1].power).toBe(0.65);
         expect(steps[index - 1].duration).toBeGreaterThanOrEqual(leadIn.gear);
         expect(isFreeStep(steps[index + 1])).toBe(false);
+        expect(steps[index - 1].messages[0].message).toMatch(/gear on the rear/);
+        expect(steps[index].messages[0].message).toMatch(/keep gear and cadence/);
     }
+    expect(file).toContain('<category>Development</category>');
 });

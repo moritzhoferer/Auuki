@@ -3,6 +3,7 @@ import { models } from '../models/models.js';
 import Connectable from './connectable.js';
 import { webBle } from './web-ble.js';
 import { Device, Status, ControlMode, } from './enums.js';
+import { trainerLogEnabled } from '../trainer-log.js';
 
 function ReactiveConnectable(args = {}) {
     // config
@@ -50,6 +51,8 @@ function ReactiveConnectable(args = {}) {
     }
 
     function onConnected() {
+        // before connected: the handover reads it there, to know if the trainer got the weight
+        xf.dispatch(`${getIdentifier()}:protocol`, connectable.getTrainerProtocol?.());
         xf.dispatch(`${getIdentifier()}:connected`, connectable.getId());
         xf.dispatch(`${getIdentifier()}:name`, connectable.getName());
         if(!equals(deviceType, Device.controllable)) return;
@@ -107,8 +110,11 @@ function ReactiveConnectable(args = {}) {
         xf.dispatch(`${getIdentifier()}:measures`, measures);
     }
 
+    const trainerLog = trainerLogEnabled();
+
     function onData(data) {
         detectMeasures(data);
+        if(trainerLog && equals(deviceType, Device.controllable)) xf.dispatch(`${identifier}:data`, data);
 
         if('wheelRevsPerSecond' in data && models.sources.isSource('speed', identifier)) {
             xf.dispatch(`speed`, data.wheelRevsPerSecond * models.tyre.circumference());
@@ -120,6 +126,11 @@ function ReactiveConnectable(args = {}) {
 
         if('cadence' in data && models.sources.isSource('cadence', identifier)) {
             xf.dispatch(`cadence`, data.cadence);
+        }
+
+        // FE-C says whether its speed is the flywheel's or made from power
+        if('virtualSpeed' in data && equals(deviceType, Device.controllable)) {
+            xf.dispatch(`${identifier}:speedReal`, !data.virtualSpeed);
         }
 
         if('speed' in data) {
@@ -186,8 +197,10 @@ function ReactiveConnectable(args = {}) {
         return override ?? mode;
     }
 
+    // ble/userData.js keeps the weight; a trainer that takes user data (FE-C) gets it again
     function onUserWeight(x) {
         if(!connectable.isConnected()) return;
+        connectable.services?.trainer?.setUserData?.({});
     }
 
     function onPowerTarget(value) {
