@@ -160,11 +160,30 @@ describe('a trainer speed in ERG: the flywheel or made from power', () => {
         expect(ergStretch(steady(130, 26).slice(1))).toBeNull();
     });
 
-    test('the same power at speeds more than 15 % apart: the flywheel', () => {
-        expect(speedFollowsFlywheel([{power: 130, speed: 26}, {power: 131, speed: 18}])).toBe(true);
-        // made from power: one speed for one power, another only for another power
-        expect(speedFollowsFlywheel([{power: 130, speed: 26}, {power: 131, speed: 25.5}])).toBe(false);
-        expect(speedFollowsFlywheel([{power: 130, speed: 26}, {power: 200, speed: 31}])).toBe(false);
+    test('two speeds no road gives for two powers: the flywheel', () => {
+        const pair = (a, b) => speedFollowsFlywheel([{power: a[0], speed: a[1]}, {power: b[0], speed: b[1]}]);
+        // the same power at another speed
+        expect(pair([130, 26], [131, 18])).toBe(true);
+        // more power at the same speed: shifted down
+        expect(pair([140, 26], [172, 26])).toBe(true);
+        // more power at less speed
+        expect(pair([140, 26], [160, 24])).toBe(true);
+        // made from power: a little more speed for more power, as on any road
+        expect(pair([130, 26], [131, 25.5])).toBe(false);
+        expect(pair([130, 26], [200, 31])).toBe(false);
+        expect(pair([80, 20], [120, 24.5])).toBe(false);
+    });
+
+    test('the warm-up of the 20-minute FTP test: learned whether the rider shifts or not', () => {
+        // 250 W FTP: ramp, endurance, fast pedalling at 100 rpm, easy; 6 s each a stretch
+        const powers = [113, 125, 138, 150, 163, 163, 169, 138, 169, 138];
+        const made = powers.map(p => ({power: p, speed: roadSpeed({power: p, grade: 0, weight: 75})}));
+        expect(speedFollowsFlywheel(made)).toBe(false);
+        // the same gear at 90 rpm, 100 rpm in fast pedalling, 85 rpm easy
+        const cadences = [90, 90, 90, 90, 90, 90, 100, 85, 100, 85];
+        expect(speedFollowsFlywheel(powers.map((p, i) => ({power: p, speed: 0.05 * cadences[i]})))).toBe(true);
+        // shifted down for fast pedalling: the speed stays
+        expect(speedFollowsFlywheel(powers.map(p => ({power: p, speed: 7})))).toBe(true);
     });
 });
 
@@ -400,9 +419,30 @@ describe('handover', () => {
         // 2.2 % at 22.3 km/h, where the ERG power holds: not a flat road to spin out on
         expect(slope).toBeCloseTo(2.2, 1);
         expect(Math.abs(roadPower(slope, wheelKmh(88)) - 194)).toBeLessThan(194 * 0.03);
-        // whatever the trainer does while it settles: the slope stays
-        ride(4, 1, 130);
+        // the rider is in that gear: the power holds on the slope, and it stays
+        ride(4, 1, (slope) => roadPower(slope, wheelKmh(88)));
         expect(slopes).toEqual([slope]);
+    });
+
+    test('a gear saved from another ride, another gear ridden: corrected from power and cadence', () => {
+        // the Kickr Core of 2026-12-18, first switch: 5.7 m saved, 2.6 m ridden, 81 rpm at 130 W
+        const ridden = (kmh) => (slope) => roadPower(slope, kmh);
+        knownRoad();
+        backupGear('trainer-a', 5.7);
+        xf.dispatch('ble:controllable:disconnected');
+        xf.dispatch('ble:controllable:connected', 'trainer-a');
+        const kmh = 2.6 * 81 / 60 * 3.6;
+        set({cadence: 81});
+        xf.dispatch('handover:step', {step: {duration: 60, power: 0.5}, next: {duration: 60, power: 0}});
+        ride(5, 5, 130);
+        expect(slopes.at(-1)).toBe(matchedSlope({power: 130, speed: 5.7 * 81 / 60, weight: 75}));
+        expect(ridden(kmh)(slopes.at(-1))).toBeLessThan(130 * 0.5);
+        // −3 s: the power on that slope at 81 rpm is the 2.6 m gear, the slope for it
+        ride(4, 3, ridden(kmh));
+        expect(slopes.length).toBe(2);
+        expect(Math.abs(ridden(kmh)(slopes.at(-1)) - 130)).toBeLessThan(130 * 0.05);
+        ride(2, 1, ridden(kmh));
+        expect(slopes.length).toBe(2);
     });
 
     test('the gear of the free step before carries to the next switch', () => {

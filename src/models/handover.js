@@ -75,12 +75,15 @@ const clampSlope = (grade) => round1(clamp(slopeLimits.min, slopeLimits.max, gra
 // the trainer's own road when it was learned (models/trainer-road.js), else the one it is sent
 const sentRoad = {crr: road.crr, wind: road.wind};
 
-// {power: W, speed: m/s, weight: kg, trainer: {crr, wind}} -> Number | null,
+// the mass the trainer applies on a slope: learned, else the rider and bike it is told
+const roadMass = (trainer, weight) => trainer?.mass > 0 ? trainer.mass : (weight ?? 75) + road.equipment;
+
+// {power: W, speed: m/s, weight: kg, trainer: {crr, wind, mass}} -> Number | null,
 // the slope (%) at which this power at this speed stays the same on the trainer's road.
 // null without speed or power: the caller falls back to a flat road.
 function matchedSlope({power, speed: v, weight, trainer = sentRoad} = {}) {
     if(!(v > 1) || !(power > 0)) return null;
-    const mass  = (weight ?? 75) + road.equipment;
+    const mass  = roadMass(trainer, weight);
     const air   = trainer.wind * v ** 3;
     const grade = ((power - air) / (v * mass * road.g) - trainer.crr) * 100;
     return clampSlope(grade);
@@ -91,7 +94,7 @@ function matchedSlope({power, speed: v, weight, trainer = sentRoad} = {}) {
 // wind · v³ + mass · g · (grade + crr) · v = power, one positive root
 function roadSpeed({power, grade, weight, trainer = sentRoad} = {}) {
     if(!(power > 0) || !Number.isFinite(grade)) return null;
-    const mass = (weight ?? 75) + road.equipment;
+    const mass = roadMass(trainer, weight);
     const f = (v) => trainer.wind * v ** 3 + mass * road.g * (grade / 100 + trainer.crr) * v - power;
     let lo = 0, hi = 30;
     if(f(hi) < 0) return null;
@@ -204,14 +207,20 @@ function freeSteps(workout) {
     };
 }
 
-// ERG holds one power whatever the gear: a speed made from power stays with the power, the
-// flywheel's follows the gear. FE-C says which it is; FTMS cannot, so it is learned: two
-// steady stretches at the same power more than this far apart in speed are the flywheel's.
+// ERG holds a power whatever the gear: a speed made from power follows the power, the
+// flywheel's follows the gear. FE-C says which it is; FTMS cannot, so it is learned. On any
+// road a speed made from power rises with the power, by at least the cube root (all air) and
+// at most in step (all rolling):
+//
+//   (P₂/P₁)^⅓  ≤  v₂/v₁  ≤  P₂/P₁
+//
+// Two steady stretches outside that, with a margin for noise, are the flywheel's: the same
+// power at another speed, more power at the same speed, more power at less speed.
 const flywheel = {
     window:      6,    // seconds of one steady stretch in ERG
-    powerSpread: 0.05, // power within a stretch, and between two at the same power
+    powerSpread: 0.05, // power within a stretch
     speedSpread: 0.03, // speed within a stretch
-    apart:       1.15, // speeds of two stretches at the same power
+    margin:      0.06, // around the speeds a power can give
     keep:        30,   // stretches kept
 };
 
@@ -226,11 +235,17 @@ function ergStretch(seconds = []) {
     return {power: mean('power'), speed: mean('speed')};
 }
 
+// {power, speed}, {power, speed} -> Bool, no road gives these two speeds for these two powers
+function notFromPower(a, b) {
+    const [low, high] = a.power <= b.power ? [a, b] : [b, a];
+    const power = high.power / low.power;
+    const speed = high.speed / low.speed;
+    return speed < Math.cbrt(power) / (1 + flywheel.margin) || speed > power * (1 + flywheel.margin);
+}
+
 // [{power, speed}] -> Bool, the trainer's speed follows its flywheel, not its power
 function speedFollowsFlywheel(stretches = []) {
-    return stretches.some((a, i) => stretches.slice(i + 1).some(b =>
-        Math.abs(a.power - b.power) / Math.max(a.power, b.power) <= flywheel.powerSpread &&
-        Math.max(a.speed, b.speed) / Math.min(a.speed, b.speed) > flywheel.apart));
+    return stretches.some((a, i) => stretches.slice(i + 1).some(b => notFromPower(a, b)));
 }
 
 function restoreFlywheel(trainerId) {

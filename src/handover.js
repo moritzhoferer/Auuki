@@ -48,7 +48,8 @@ class Handover {
         this.samples    = [];
         this.corrected  = false;
         this.fromSpeed  = false;  // the switch used the trainer's own speed
-        this.fromWheel  = false;  // the switch used the wheel speed on a road not learned yet
+        this.correction = null;   // after a switch with a wheel speed: 'gear' when it was guessed
+                                  // from the gear saved, 'road' when the road is not learned yet
         this.ergSpeed   = 0;      // that wheel speed (m/s)
     }
     init() {
@@ -183,7 +184,7 @@ class Handover {
         this.cue(phase, seconds);
     }
     // corrections at −3 and −1 s, from the seconds on the current slope: without a wheel speed,
-    // or with one while the trainer's road is not learned yet
+    // with one guessed from the gear saved, or while the trainer's road is not learned yet
     check(seconds) {
         if(this.corrected || !leadIn.checks.includes(seconds)) return;
         if(seconds === leadIn.checks.at(-1)) this.corrected = true;
@@ -197,7 +198,7 @@ class Handover {
         const cadence  = steady.reduce((a, s) => a + (s.cadence ?? 0), 0) / steady.length;
         if(!needsCorrection(measured, this.expected)) return;
         const speed = this.samplesSpeed(steady);
-        const corrected = this.fromWheel ?
+        const corrected = equals(this.correction, 'road') ?
             this.roadCorrection(measured, speed) :
             this.gearCorrection(measured, cadence) ?? this.speedCorrection(measured);
         if(!exists(corrected) || corrected === this.slope) return;
@@ -265,14 +266,16 @@ class Handover {
         if(!exists(matched)) {
             const wheel = this.wheelSpeed(this.ergCadence);
             if(exists(wheel)) {
-                // the resistance stays: straight to it on the trainer's road. Learned, nothing to
-                // correct; not yet, the power on the slope shows how far off the road is.
+                // the resistance stays: straight to it on the trainer's road. A measured speed on a
+                // learned road: nothing to correct. A gear saved may not be the one ridden now: the
+                // power and cadence on the slope show the gear. A road not learned: the power on
+                // the slope shows how far off it is.
                 matched = matchedSlope({power, speed: wheel.speed, weight: this.weight, trainer});
                 if(exists(matched)) {
                     ({speed, source} = wheel);
-                    this.corrected = exists(this.road);
-                    this.fromWheel = !this.corrected;
-                    this.ergSpeed  = wheel.speed;
+                    this.correction = equals(source, 'gear') ? 'gear' : exists(this.road) ? null : 'road';
+                    this.corrected  = !exists(this.correction);
+                    this.ergSpeed   = wheel.speed;
                 }
             }
         }

@@ -5,8 +5,8 @@
 import { steadyStretch, addSample, solveRoad, restoreRoadFit, backupRoadFit, minSamples,
        } from '../../src/models/trainer-road.js';
 
-// a trainer road: power at this slope (%) and speed (m/s) for 83 kg
-const trainer = ({crr, wind}) => (slope, v) => v * 83 * 9.81 * (crr + slope / 100) + wind * v ** 3;
+// a trainer road: power at this slope (%) and speed (m/s), for the 83 kg it is told or its own
+const trainer = ({crr, wind, mass = 83}) => (slope, v) => v * mass * 9.81 * (crr + slope / 100) + wind * v ** 3;
 
 function learn(road, points) {
     let fit = null;
@@ -26,6 +26,26 @@ describe('trainer road', () => {
         const road = solveRoad(learn(trainer({crr: 0.0045, wind: 0.128}), ride));
         expect(road.crr).toBeCloseTo(0.0045, 4);
         expect(road.wind).toBeCloseTo(0.128, 3);
+    });
+
+    test('the mass the trainer applies on a slope, when it is not the one it is told', () => {
+        // the Kickr Core over FTMS, both rides of 2026-12-18: 67 kg where 83 kg was sent
+        const road = solveRoad(learn(trainer({crr: 0.0043, wind: 0.137, mass: 67.4}), ride));
+        expect(road.mass).toBeCloseTo(67.4, 0);
+        expect(road.crr).toBeCloseTo(0.0043, 3);
+        expect(road.wind).toBeCloseTo(0.137, 2);
+    });
+
+    test('one slope only: the mass told', () => {
+        const road = solveRoad(learn(trainer({crr: 0.004, wind: 0.2}), ride.map(([, kmh]) => [1.5, kmh])));
+        expect(road.mass).toBe(83);
+        expect(road.wind).toBeCloseTo(0.2, 2);
+    });
+
+    test('a road kept from before the mass was learned: learned again', () => {
+        localStorage.setItem('trainerRoad:trainer-a', JSON.stringify({mass: 83, n: 40, vv: 1, vv3: 1, v3v3: 1, vy: 1, v3y: 1}));
+        expect(restoreRoadFit('trainer-a')).toBeNull();
+        localStorage.clear();
     });
 
     test('not before enough seconds', () => {
