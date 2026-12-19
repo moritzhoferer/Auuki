@@ -3,7 +3,7 @@ import { exists, xf } from './functions.js';
 //
 // Trainer log (diagnostics, off by default): one row a second with everything the trainer
 // sends, next to what the app sent it and what the free-step handover did. Made to find out how
-// a trainer behaves: which speed follows the flywheel, which road it really rides, how it
+// a trainer behaves: which speed follows the flywheel, which mass it really rides, how it
 // takes a switch from ERG to slope.
 //
 // On: open the app with ?trainerlog, or localStorage.setItem('trainerLog', '1').
@@ -17,8 +17,8 @@ import { exists, xf } from './functions.js';
 //             cpsRevsPerS / cpsKmh (wheel revolutions of the trainer's power service, on a
 //             2.096 m wheel: relative, the scale is arbitrary), res (FTMS resistance level)
 //   handover  phase and seconds of the lead-in, the slope a switch sent and where its wheel
-//             speed came from, the trainer road learned so far (models/trainer-road.js) and
-//             whether the trainer's speed in ERG was found to follow its flywheel
+//             speed came from, the trainer's protocol and the mass it rides (told, or learned
+//             on FTMS, models/trainer-mass.js) and whether its speed in ERG follows its flywheel
 //   raw       every value the trainer sent in that second, by source: trainer.<field> (FTMS or
 //             Wahoo), fec<page>.<field> (FE-C), cps.<field> (the power service, read only)
 //
@@ -49,7 +49,7 @@ const columns = [
     'power', 'cadence', 'heartRate', 'appVirtualKmh',
     'ftmsSpeed', 'ftmsPackets', 'ftmsWithSpeed', 'fecSpeed', 'fecVirtual', 'cpsRevsPerS', 'cpsKmh', 'res',
     'phase', 'phaseSeconds', 'switchSlope', 'switchSource', 'switchKmh', 'switchPower',
-    'roadWind', 'roadCrr', 'roadSamples', 'speedIsFlywheel',
+    'protocol', 'trainerMass', 'massKnown', 'speedIsFlywheel',
 ];
 
 // the fields shown on the console line, every second
@@ -80,7 +80,7 @@ function TrainerLog() {
     const wheel  = {cps: WheelRevs(), trainer: WheelRevs()};
     let second   = {};
     let raw      = {};
-    let handover = {phase: 'none', seconds: 0, road: null, flywheel: null};
+    let handover = {phase: 'none', seconds: 0, mass: null, flywheel: null};
 
     function reset() {
         second = {ftmsPackets: 0, ftmsWithSpeed: 0};
@@ -130,7 +130,7 @@ function TrainerLog() {
     function onSecond() {
         // the power service, else a Wahoo trainer's own wheel revolutions
         const rate = wheel.cps.rate() ?? wheel.trainer.rate();
-        const road = handover.road;
+        const mass = handover.mass;
         const row = {
             clock:            new Date().toISOString().slice(11, 19),
             elapsed:          db.elapsed,
@@ -157,9 +157,9 @@ function TrainerLog() {
             switchSource:     second.switchSource,
             switchKmh:        round(second.switchKmh),
             switchPower:      round(second.switchPower),
-            roadWind:         road?.wind,
-            roadCrr:          road?.crr,
-            roadSamples:      road?.samples,
+            protocol:         mass?.protocol,
+            trainerMass:      mass?.mass,
+            massKnown:        mass?.known,
             speedIsFlywheel:  handover.flywheel,
         };
         rows.push(row);
@@ -199,7 +199,7 @@ function TrainerLog() {
         xf.sub('ble:controllable:disconnected', () => { wheel.cps.reset(); wheel.trainer.reset(); });
         xf.sub('handover:cue',    ({phase, seconds}) => { handover.phase = phase; handover.seconds = seconds; });
         xf.sub('handover:switch', onSwitch);
-        xf.sub('handover:road',   road => { handover.road = road; });
+        xf.sub('handover:mass',   mass => { handover.mass = mass; });
         xf.sub('handover:flywheel', x => { handover.flywheel = x; });
         xf.sub('watch:stopped', download);
         setInterval(onSecond, 1000);

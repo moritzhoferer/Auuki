@@ -3,7 +3,7 @@
 //
 
 import { getBits, dataviewToArray, print, } from '../../functions.js';
-import { windResistanceFEC } from '../../physics.js';
+import { windResistanceSent } from '../../physics.js';
 
 function applyDefinition(field, value) {
     const _value = value ?? field.default;
@@ -63,7 +63,7 @@ function DataPage50() {
         reserved2:      {size: 1, type: 'Uint8', default: 0,},
         reserved3:      {size: 1, type: 'Uint8', default: 0,},
         reserved4:      {size: 1, type: 'Uint8', default: 0,},
-        windResistance: {size: 1, type: 'Uint8', default: windResistanceFEC, resolution: 0.01,},
+        windResistance: {size: 1, type: 'Uint8', default: windResistanceSent, resolution: 0.01,},
         windSpeed:      {size: 1, type: 'Uint8', default: 0, resolution: 1, offset: 127},
         draftingFactor: {size: 1, type: 'Uint8', default: 1.0, resolution: 0.01,},
     };

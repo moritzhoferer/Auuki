@@ -56,10 +56,11 @@ const dragArea   = 0.4;
 // ½ · ρ · CdA in kg/m at the trainers' 0.01 resolution: 0.26. Trainers in slope mode get
 // the same road, so their speed and the virtual speed agree.
 const windResistance = Math.round(0.5 * airDensity * dragArea * 100) / 100;
-// FE-C defines its wind resistance coefficient as ρ · CdA (0.51 kg/m) and applies ½ of it ·
-// v². Sent ½ · ρ · CdA, a trainer rides half the air drag: measured on an FE-C trainer,
-// 0.13 kg/m for 0.26 sent (speed log of 2026-12-17).
-const windResistanceFEC = Math.round(airDensity * dragArea * 100) / 100;
+// The coefficient trainers are sent. FE-C defines it as ρ · CdA (0.51 kg/m) and applies ½ of it ·
+// v²; a Kickr Core over FTMS applies half of what it is sent as well. Sent ½ · ρ · CdA, a trainer
+// rides half the air drag: measured, 0.13 kg/m for 0.26 sent, on an FE-C trainer (trainer log of
+// 2026-12-17) and on a Kickr Core over FTMS (2026-12-19). Both get this, and ride the same road.
+const windResistanceSent = Math.round(airDensity * dragArea * 100) / 100;
 
 // Road cycling power model based on Martin et al.
 function Model(args = { use: {}}) {
@@ -323,5 +324,5 @@ function Model(args = { use: {}}) {
 }
 
 
-export { Model, windResistance, windResistanceFEC };
+export { Model, windResistance, windResistanceSent };
 

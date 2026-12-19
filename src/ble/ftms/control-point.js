@@ -4,7 +4,7 @@
 //
 
 import { Spec, hex, dataviewToArray, print, } from '../../functions.js';
-import { windResistance } from '../../physics.js';
+import { windResistanceSent } from '../../physics.js';
 
 function SimulationParameters(args) {
     const opCode = 0x11;
@@ -15,7 +15,7 @@ function SimulationParameters(args) {
         windSpeed:      {resolution: 0.001,  unit: 'mps',  size: 2, min: -35.56, max: 35.56,  default: 0.1}, // 2,
         grade:          {resolution: 0.01,   unit: '%',    size: 2, min: -40,    max: 40,     default: 0},
         crr:            {resolution: 0.0001, unit: '',     size: 1, min: 0,      max: 0.0254, default: 0.004},
-        windResistance: {resolution: 0.01,   unit: 'kg/m', size: 1, min: 0,      max: 1.86,   default: windResistance},
+        windResistance: {resolution: 0.01,   unit: 'kg/m', size: 1, min: 0,      max: 1.86,   default: windResistanceSent},
     };
 
     const spec = Spec({definitions});

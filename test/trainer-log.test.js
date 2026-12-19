@@ -100,12 +100,12 @@ describe('FE-C over BLE, a page without a decoder', () => {
 
 import { userData } from '../src/ble/userData.js';
 import { xf } from '../src/functions.js';
-import { windResistance, windResistanceFEC } from '../src/physics.js';
+import { windResistance, windResistanceSent } from '../src/physics.js';
 
 describe('the trainer gets the app road', () => {
-    test('FE-C takes ρ · CdA and applies half of it: 0.51 kg/m for the same 0.26 kg/m road', () => {
-        expect(windResistanceFEC).toBe(0.51);
-        expect(Math.abs(windResistanceFEC / 2 - windResistance)).toBeLessThan(0.01);
+    test('FE-C and FTMS take ρ · CdA and apply half of it: 0.51 kg/m for the same 0.26 kg/m road', () => {
+        expect(windResistanceSent).toBe(0.51);
+        expect(Math.abs(windResistanceSent / 2 - windResistance)).toBeLessThan(0.01);
         const view = messages.dataPage50.encode(new DataView(new ArrayBuffer(13)), 4, {});
         expect(view.getUint8(4 + 5)).toBe(51);   // 0.51 at 0.01 kg/m
     });

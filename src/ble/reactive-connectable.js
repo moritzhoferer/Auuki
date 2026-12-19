@@ -51,6 +51,8 @@ function ReactiveConnectable(args = {}) {
     }
 
     function onConnected() {
+        // before connected: the handover reads it there, to know if the trainer got the weight
+        xf.dispatch(`${getIdentifier()}:protocol`, connectable.getTrainerProtocol?.());
         xf.dispatch(`${getIdentifier()}:connected`, connectable.getId());
         xf.dispatch(`${getIdentifier()}:name`, connectable.getName());
         if(!equals(deviceType, Device.controllable)) return;

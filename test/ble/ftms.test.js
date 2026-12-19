@@ -168,11 +168,11 @@ describe('Control Point', () => {
             expect(view.getUint8(6, true)).toBe(49);
         });
 
-        test('encode sends the virtual road air drag by default', () => {
+        test('encode sends ρ · CdA by default: the trainer applies half, the virtual road', () => {
             const res = control.simulationParameters.encode({grade: 1});
             const view = new DataView(res);
             expect(view.getInt16(3, true)).toBe(100);
-            expect(view.getUint8(6, true)).toBe(26);
+            expect(view.getUint8(6, true)).toBe(51);
         });
 
         test('decode', () => {

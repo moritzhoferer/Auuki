@@ -202,6 +202,7 @@ function Connectable(args = {}) {
     let _ready = false;
     let _autoReconnect = true;
     let _deviceType = Device.generic;
+    let _trainerProtocol = undefined;
 
     // after a dropout: keep looking for the device until it is back or the
     // rider connects by hand. A sensor that sleeps while the wheel stands still
@@ -235,6 +236,11 @@ function Connectable(args = {}) {
 
     function getDeviceType() {
         return _deviceType;
+    }
+
+    // the service the trainer is controlled with: 'ftms', 'fec', 'wcps', else undefined
+    function getTrainerProtocol() {
+        return _trainerProtocol;
     }
 
     function getSignature() {
@@ -653,6 +659,7 @@ function Connectable(args = {}) {
             print.log(`ble: connectable: setup: ${getDeviceType()}`);
 
             if(hasFTMS) {
+                _trainerProtocol = 'ftms';
                 services['trainer'] = FTMS({
                     service: getService(uuids.fitnessMachine),
                     onData: onData,
@@ -663,6 +670,7 @@ function Connectable(args = {}) {
             }
 
             if(hasFEC) {
+                _trainerProtocol = 'fec';
                 services['trainer'] = FEC({
                     service: getService(uuids.fec),
                     onData: onData,
@@ -673,6 +681,7 @@ function Connectable(args = {}) {
             }
 
             if(hasWCPS) {
+                _trainerProtocol = 'wcps';
                 services['trainer'] = WCPS({
                     service: getService(uuids.cyclingPower),
                     onData: onData,
@@ -800,6 +809,7 @@ function Connectable(args = {}) {
         getName,
         getId,
         getDeviceType,
+        getTrainerProtocol,
         getSignature,
         getStatus,
         isConnected,
