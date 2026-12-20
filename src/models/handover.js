@@ -216,6 +216,31 @@ function freeSteps(workout) {
     };
 }
 
+// Before a workout with free steps, on a trainer that cannot be told the rider's mass (FTMS): a
+// short block that learns the mass the trainer rides, so the workout's first free step switches
+// like the later ones. ERG at an easy power with the handover at its end, then free in that gear:
+// the steady seconds on the slope give the mass.
+const calibration = {erg: 45, free: 45, power: 0.5};
+
+// {workout, rideKind, mode, protocol, trainer: Bool} -> Bool, whether to offer the calibration
+function offersCalibration({workout, rideKind, mode, protocol, trainer} = {}) {
+    if(rideKind !== 'workout' || mode !== 'erg' || protocol !== 'ftms' || !trainer) return false;
+    const {count, all} = freeSteps(workout);
+    return count > 0 && !all;
+}
+
+// Workout -> Workout, with the calibration in front (once): two intervals, so the ride view
+// counts each part down and shows the free part as the next one
+function withCalibration(workout) {
+    if(!exists(workout) || workout.calibration) return workout;
+    const erg = {duration: calibration.erg, power: calibration.power,
+                 messages: [{offset: 0, message: 'Calibration: ride easy and steady, then keep that gear'}]};
+    const free = {duration: calibration.free,
+                  messages: [{offset: 0, message: 'Calibration: keep gear and cadence, ride steady'}]};
+    const block = [{duration: erg.duration, steps: [erg]}, {duration: free.duration, steps: [free]}];
+    return {...workout, calibration: true, intervals: [...block, ...(workout.intervals ?? [])]};
+}
+
 // ERG holds a power whatever the gear: a speed made from power follows the power, the
 // flywheel's follows the gear. FE-C says which it is; FTMS cannot, so it is learned. On any
 // road a speed made from power rises with the power, by at least the cube root (all air) and
@@ -299,6 +324,9 @@ export {
     gearSlope,
     handoverText,
     freeSteps,
+    calibration,
+    offersCalibration,
+    withCalibration,
     wheelSpeed,
     learnedGear,
     restoreGear,

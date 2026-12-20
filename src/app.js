@@ -6,6 +6,8 @@ import { rides } from './models/rides.js';
 import { todaysPlan as planForToday } from './models/plan.js';
 import { uuid } from './storage/uuid.js';
 import { freeRideWatts } from './models/range.js';
+import { offersCalibration, withCalibration } from './models/handover.js';
+import { isConnected } from './models/sensors.js';
 
 //
 // App flows: who's riding, setup, accounts, choosing a ride, finishing it.
@@ -352,11 +354,18 @@ xf.sub('ui:ride:library', (id) => {
     if(workout) chooseWorkout(workout);
 });
 
+// what decides whether the ready screen offers the calibration (views/screens.js RideAuto)
+function calibrationContext() {
+    return {workout: db.workout, rideKind: db.rideKind, mode: db.mode, protocol: db.trainerProtocol,
+            trainer: isConnected(db.sensors, 'trainer')};
+}
+
 function chooseWorkout(workout) {
     if(hasRide() || !db.rider) return;
     db.workout = workout;
     db.rideKind = 'workout';
     db.autoFinish = true;
+    db.calibrate = false;
     xf.dispatch('ui:screen', 'ready');
 }
 
@@ -374,6 +383,7 @@ xf.sub('ui:ride:start', () => {
     if(db.unsavedElapsed != null) return xf.dispatch('ui:sheet', 'finish');
     db.sessionRider = db.rider.id;
     db.sessionRideId = uuid();
+    if(db.calibrate && offersCalibration(calibrationContext())) db.workout = withCalibration(db.workout);
     xf.dispatch('ui:screen', 'ride');
     xf.dispatch('ui:watchStart');
     if(equals(db.rideKind, 'workout')) xf.dispatch('ui:workoutStart');

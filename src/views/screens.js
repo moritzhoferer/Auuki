@@ -2,7 +2,7 @@ import { xf, equals } from '../functions.js';
 import { UIView, html, icon } from './ui.js';
 import { isConnected } from '../models/sensors.js';
 import { autoStartWatts, autoStartDefault } from '../models/range.js';
-import { freeSteps } from '../models/handover.js';
+import { freeSteps, offersCalibration, calibration } from '../models/handover.js';
 
 //
 // Small parts of single screens: greeting, ready check, ride title, preferences.
@@ -57,14 +57,17 @@ customElements.define('ready-check', ReadyCheck);
 
 // how the chosen ride starts and ends on its own
 class RideAuto extends UIView {
-    props() { return ['workout', 'rideKind', 'autoFinish', 'sources', 'ftp', 'intensity']; }
+    props() { return ['workout', 'rideKind', 'autoFinish', 'sources', 'ftp', 'intensity',
+                      'calibrate', 'mode', 'sensors', 'trainerProtocol']; }
     config() {
         this.addEventListener('change', (e) => {
             if(e.target.name === 'auto-finish') xf.dispatch('ui:auto-finish-set', e.target.checked);
+            if(e.target.name === 'calibrate') xf.dispatch('ui:calibrate-set', e.target.checked);
         }, this.signal);
     }
     render() {
-        const { workout, rideKind, autoFinish = true, sources, ftp, intensity } = this.data;
+        const { workout, rideKind, autoFinish = true, sources, ftp, intensity, calibrate = false,
+                mode, sensors, trainerProtocol } = this.data;
         const workoutRide = equals(rideKind, 'workout');
         const autoStart = sources?.autoStart ?? true;
         const watts = workoutRide ? autoStartWatts(workout, ftp, intensity) : autoStartDefault;
@@ -73,7 +76,14 @@ class RideAuto extends UIView {
         const finish = workoutRide ?
             `<label class="check"><input type="checkbox" name="auto-finish" ${autoFinish ? 'checked' : ''}>
                 <span>End recording automatically when the workout ends</span></label>` : '';
-        this.innerHTML = start + finish;
+        // FTMS cannot be told the weight: a short block first learns the one the trainer rides
+        const offered = offersCalibration({workout, rideKind, mode, protocol: trainerProtocol,
+                                           trainer: isConnected(sensors, 'trainer')});
+        const calibrateBox = offered ?
+            `<label class="check"><input type="checkbox" name="calibrate" ${calibrate ? 'checked' : ''}>
+                <span>Calibrate the trainer first (${calibration.erg} s ERG, then ${calibration.free} s free),
+                so the first free step switches smoothly</span></label>` : '';
+        this.innerHTML = start + calibrateBox + finish;
     }
 }
 

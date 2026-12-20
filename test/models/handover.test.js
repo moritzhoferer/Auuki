@@ -6,6 +6,7 @@ import { xf } from '../../src/functions.js';
 import { isFreeStep, leadInPhase, matchedSlope, needsCorrection, slopeCorrection,
          roadSpeed, development, gearSlope, settledPower, handoverText, freeSteps,
          wheelSpeed, learnedGear, restoreGear, backupGear, road, ergStretch, speedFollowsFlywheel,
+         offersCalibration, withCalibration,
          } from '../../src/models/handover.js';
 import { Handover } from '../../src/handover.js';
 import { windResistance } from '../../src/physics.js';
@@ -35,6 +36,43 @@ describe('free steps', () => {
         expect(freeSteps(workout)).toEqual({count: 2, duration: 1500, all: false});
         expect(freeSteps({intervals: [{steps: [{duration: 60, power: 0}]}]}).all).toBe(true);
         expect(freeSteps(undefined)).toEqual({count: 0, duration: 0, all: false});
+    });
+});
+
+describe('calibration before the workout', () => {
+    const workout = {meta: {name: 'Test'}, intervals: [
+        {duration: 600, steps: [{duration: 600, power: 0.6}]},
+        {duration: 300, steps: [{duration: 300}]},
+    ]};
+    const ride = {workout, rideKind: 'workout', mode: 'erg', protocol: 'ftms', trainer: true};
+
+    test('offered in ERG for a workout with a free step, on a trainer that cannot be told the weight', () => {
+        expect(offersCalibration(ride)).toBe(true);
+        // FE-C and Wahoo's protocol are told the weight: nothing to learn
+        expect(offersCalibration({...ride, protocol: 'fec'})).toBe(false);
+        expect(offersCalibration({...ride, protocol: 'wcps'})).toBe(false);
+        expect(offersCalibration({...ride, trainer: false})).toBe(false);
+        expect(offersCalibration({...ride, mode: 'sim'})).toBe(false);
+        expect(offersCalibration({...ride, rideKind: 'free'})).toBe(false);
+        expect(offersCalibration({...ride, workout: {intervals: [workout.intervals[0]]}})).toBe(false);
+        // no power step at all: no handover to calibrate
+        expect(offersCalibration({...ride, workout: {intervals: [workout.intervals[1]]}})).toBe(false);
+    });
+
+    test('45 s ERG at 50 % FTP, then 45 s free, in front of the workout, once', () => {
+        const calibrated = withCalibration(workout);
+        // two intervals: each counts down on its own, and the free part shows as the next one
+        expect(calibrated.intervals.length).toBe(4);
+        const [erg, free] = calibrated.intervals.slice(0, 2);
+        expect(erg).toMatchObject({duration: 45, steps: [{duration: 45, power: 0.5}]});
+        expect(isFreeStep(erg.steps[0])).toBe(false);
+        expect(free).toMatchObject({duration: 45, steps: [{duration: 45}]});
+        expect(isFreeStep(free.steps[0])).toBe(true);
+        expect(calibrated.intervals.slice(2)).toEqual(workout.intervals);
+        expect(calibrated.meta).toEqual(workout.meta);
+        expect(withCalibration(calibrated)).toBe(calibrated);
+        // the workout chosen stays as it was
+        expect(workout.intervals.length).toBe(2);
     });
 });
 
