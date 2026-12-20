@@ -6,7 +6,8 @@
 // as both define it, see physics.js). The mass goes to an FE-C trainer with the user data and to
 // a Wahoo trainer with its own sim mode, but FTMS has no field for it: the trainer rides its own
 // setting (a Kickr Core: the weight in the Wahoo app, 68 kg for a profile of 75). On FTMS the mass
-// is the one thing not known, and every steady stretch on a slope gives it:
+// is the one thing not known, and every steady stretch on a slope gives it. The rider can change
+// the setting between rides, so it is learned anew in each ride and not kept:
 //
 //   power = mass · g · (slope + crr) · v  +  wind · v³
 //   mass  = (power − wind · v³) / (g · v · (slope + crr))
@@ -33,6 +34,10 @@ const minClimb = 1;
 // a flywheel speeding up takes power the road does not
 const window = 6;
 const maxAcceleration = 0.03;
+// a rider stopping shows in power and cadence, not in a slow wheel: a light gear on a steep
+// slope is slow and tells the mass best (a Kickr Core at 6 % and 10.5 km/h, 2026-12-20)
+const minPower = 50;
+const minCadence = 30;
 
 const emptyFit = () => ({n: 0, xx: 0, xy: 0});
 const isFit = (fit) => exists(fit) && [fit.n, fit.xx, fit.xy].every(Number.isFinite);
@@ -43,7 +48,7 @@ function steadyStretch(seconds = []) {
     const last = seconds.slice(-window);
     if(last.length < window) return null;
     const slope = last[0].slope;
-    const ok = last.every(s => s.slope === slope && s.speed > 3 && s.power > 50 && s.cadence >= 30);
+    const ok = last.every(s => s.slope === slope && s.speed > 0 && s.power > minPower && s.cadence >= minCadence);
     if(!ok) return null;
     if(Math.abs(last.at(-1).speed - last[0].speed) / (window - 1) > maxAcceleration) return null;
     const mean = (key) => last.reduce((a, s) => a + s[key], 0) / last.length;
@@ -82,19 +87,13 @@ function solveMass(fit) {
     return Math.round(mass * 10) / 10;
 }
 
-function restoreMassFit(trainerId) {
-    if(!trainerId) return null;
+// a mass kept from an earlier ride may no longer be the trainer's: drop what earlier versions saved
+function forgetStoredMass(trainerId) {
+    if(!trainerId) return;
     try {
-        // the road fitted before: mass, rolling and air together, from the same seconds
         globalThis.localStorage?.removeItem(`trainerRoad:${trainerId}`);
-        const x = JSON.parse(globalThis.localStorage?.getItem(`trainerMass:${trainerId}`) ?? 'null');
-        return isFit(x) ? x : null;
-    } catch(e) { return null; }
-}
-
-function backupMassFit(trainerId, fit) {
-    if(!trainerId || !isFit(fit)) return;
-    try { globalThis.localStorage?.setItem(`trainerMass:${trainerId}`, JSON.stringify(fit)); } catch(e) { return; }
+        globalThis.localStorage?.removeItem(`trainerMass:${trainerId}`);
+    } catch(e) { return; }
 }
 
 export {
@@ -104,6 +103,5 @@ export {
     massFrom,
     addSample,
     solveMass,
-    restoreMassFit,
-    backupMassFit,
+    forgetStoredMass,
 };

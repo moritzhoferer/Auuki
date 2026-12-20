@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 
-import { steadyStretch, massFrom, addSample, solveMass, restoreMassFit, backupMassFit, minSamples,
+import { steadyStretch, massFrom, addSample, solveMass, forgetStoredMass, minSamples,
        } from '../../src/models/trainer-mass.js';
 
 const sent = {crr: 0.004, wind: 0.26};
@@ -71,12 +71,24 @@ describe('trainer mass', () => {
         expect(steadyStretch(Array.from({length: 5}, () => second(5)))).toBeNull();
     });
 
-    test('kept per trainer; the road fitted before is dropped', () => {
+    test('a light gear on a steep slope counts: slow, and the mass makes most of the power', () => {
+        // the first free minute of 2026-12-20: 6.1 % at 10.5 km/h, about 133 W on a 68 kg Kickr
+        const v = 10.5 / 3.6;
+        const power = trainer(68)(6.1, v);
+        const stretch = steadyStretch(Array.from({length: 6}, () => ({power, cadence: 75, slope: 6.1, speed: v})));
+        expect(stretch).not.toBeNull();
+        expect(massFrom({...stretch, ...sent})).toBeCloseTo(68, 1);
+        // stopping: the wheel still turns, but no power and no cadence
+        expect(steadyStretch(Array.from({length: 6}, () => ({power: 0, cadence: 0, slope: 6.1, speed: v})))).toBeNull();
+    });
+
+    test('nothing is kept from an earlier ride: the setting may have changed since', () => {
         localStorage.setItem('trainerRoad:kickr', JSON.stringify({mass: 83, n: 40}));
-        const fit = learn(trainer(68), Array.from({length: 30}, () => [3, 15]));
-        backupMassFit('kickr', fit);
-        expect(solveMass(restoreMassFit('kickr'))).toBeCloseTo(68, 1);
+        localStorage.setItem('trainerMass:kickr', JSON.stringify({n: 30, xx: 1, xy: 68}));
+        localStorage.setItem('trainerMass:other', '{}');
+        forgetStoredMass('kickr');
         expect(localStorage.getItem('trainerRoad:kickr')).toBeNull();
-        expect(restoreMassFit('other')).toBeNull();
+        expect(localStorage.getItem('trainerMass:kickr')).toBeNull();
+        expect(localStorage.getItem('trainerMass:other')).toBe('{}');
     });
 });

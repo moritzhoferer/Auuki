@@ -496,7 +496,8 @@ describe('handover', () => {
         set({mode: 'erg'});
         expect(masses.at(-1).known).toBe(true);
         expect(masses.at(-1).mass).toBeCloseTo(68, 0);
-        expect(localStorage.getItem('trainerMass:trainer-a')).not.toBeNull();
+        // learned for this ride, not kept: the setting may change in the trainer's own app
+        expect(localStorage.getItem('trainerMass:trainer-a')).toBeNull();
 
         // the third switch: 130 W at 24.1 km/h, at −5 s and on the Kickr's road, nothing to correct
         slopes = []; modes = [];
@@ -509,6 +510,58 @@ describe('handover', () => {
         ride(4, 1, (slope) => kickr(slope, 24.1));
         expect(slopes.length).toBe(1);
         expect(Math.abs(kickr(slopes[0], 24.1) - 130)).toBeLessThan(130 * 0.02);
+    });
+
+    test('FTMS: a new workout or a reconnect starts with the mass not known', () => {
+        const masses = [];
+        xf.sub('handover:mass', x => masses.push(x));
+        localStorage.setItem('trainerMass:trainer-a', JSON.stringify({n: 30, xx: 1, xy: 68}));
+        const learn = () => {
+            set({mode: 'sim', cadence: 86});
+            xf.dispatch('ui:slope-target-set', 3.6);
+            xf.dispatch('ble:controllable:speed', 15 / 3.6);
+            for(let s = 0; s < 30; s++) {
+                set({power1s: kickr(3.6, 15)});
+                xf.dispatch('watch:elapsed', 0);
+            }
+            set({mode: 'erg'});
+            expect(masses.at(-1).known).toBe(true);
+        };
+        // a mass saved by an earlier version is dropped
+        connect('ftms');
+        expect(localStorage.getItem('trainerMass:trainer-a')).toBeNull();
+        expect(masses.at(-1)).toEqual({mass: 83, known: false, protocol: 'ftms'});
+        learn();
+        xf.dispatch('workout:started');
+        expect(masses.at(-1)).toEqual({mass: 83, known: false, protocol: 'ftms'});
+        learn();
+        connect('ftms');
+        expect(masses.at(-1)).toEqual({mass: 83, known: false, protocol: 'ftms'});
+    });
+
+    test('FTMS, nothing learned yet: the switch on the trainer\'s speed is corrected from its mass', () => {
+        // like the first switch of 2026-12-20: no flywheel, no gear, 130 W at 21.2 km/h; the
+        // slope for the 83 kg told leaves the Kickr's 68 kg light
+        const switches = [];
+        xf.sub('handover:switch', x => switches.push(x));
+        connect('ftms');
+        set({cadence: 76});
+        xf.dispatch('ble:controllable:speed', 21.2 / 3.6);
+        xf.dispatch('handover:step', {step: {duration: 60, power: 0.5}, next: {duration: 60, power: 0}});
+        ride(11, 11, 130);
+        ride(10, 10, 130);
+        expect(switches.at(-1)).toMatchObject({source: 'trainer-speed'});
+        expect(kickr(slopes.at(-1), 21.2)).toBeLessThan(130 * 0.95);
+        ride(9, 6, (slope) => kickr(slope, 21.2));
+        expect(slopes.length).toBe(1);
+        // −5 s: the power gives 68 kg, and the slope for it
+        ride(5, 5, (slope) => kickr(slope, 21.2));
+        expect(slopes.length).toBe(2);
+        expect(Math.abs(kickr(slopes.at(-1), 21.2) - 130)).toBeLessThan(130 * 0.02);
+        expect(switches.at(-1)).toMatchObject({source: 'correction'});
+        expect(switches.at(-1).mass).toBeCloseTo(68, 0);
+        ride(4, 1, (slope) => kickr(slope, 21.2));
+        expect(slopes.length).toBe(2);
     });
 
     test('FE-C is told the mass: nothing to learn, the switch at −5 s', () => {

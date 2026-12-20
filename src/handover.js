@@ -5,8 +5,7 @@ import { leadIn, isFreeStep, leadInPhase, matchedSlope, clampSlope, needsCorrect
          restoreGear, backupGear, sentRoad, road, flywheel, ergStretch, speedFollowsFlywheel,
          restoreFlywheel, backupFlywheel,
        } from './models/handover.js';
-import { steadyStretch, addSample, solveMass, restoreMassFit, backupMassFit,
-       } from './models/trainer-mass.js';
+import { steadyStretch, addSample, solveMass, forgetStoredMass } from './models/trainer-mass.js';
 
 //
 // Free steps in ERG, see models/handover.js: before a step ERG cannot hold, the trainer
@@ -31,7 +30,7 @@ class Handover {
         this.slopeNow   = 0;         // the slope the trainer is sent
         this.ridden     = [];        // the seconds on that slope, for the gear
         this.gear       = null;      // metres per crank turn, learned on a slope
-        this.massFit    = null;      // the mass an FTMS trainer rides, learned on a slope (trainer-mass.js)
+        this.massFit    = null;      // the mass an FTMS trainer rides, learned on a slope in this ride (trainer-mass.js)
         this.mass       = null;      // kg from it, once there are enough steady seconds
         this.massAdded  = 0;
         this.step       = undefined; // the step being ridden, undefined outside a workout
@@ -66,15 +65,13 @@ class Handover {
                 this.gear    = restoreGear(id);
                 this.flywheel = restoreFlywheel(id);
                 this.ergStretches = [];
-                this.massFit = restoreMassFit(id);
-                this.mass    = solveMass(this.massFit);
                 xf.dispatch('handover:flywheel', this.flywheel);
             }
             this.trainerId = id;
-            this.dispatchMass();
+            forgetStoredMass(id);
+            this.forgetMass();
         });
         xf.sub('ble:controllable:disconnected', () => {
-            backupMassFit(this.trainerId, this.massFit);
             this.protocol = undefined;
             this.speed = 0;
             this.speedReal = false;
@@ -94,6 +91,8 @@ class Handover {
         xf.sub('ui:slope-target-inc', () => { if(this.switched) this.corrected = true; });
         xf.sub('ui:slope-target-dec', () => { if(this.switched) this.corrected = true; });
         xf.sub('handover:step',  ({step, next, seconds, restoredSlope}) => this.onStep(step, next, seconds, restoredSlope));
+        // a new ride: the trainer's setting may have changed in its own app since the last one
+        xf.sub('workout:started', () => this.forgetMass());
         xf.sub('watch:stopped',  () => this.end());
         xf.sub('workout:stopped', () => this.end());
         xf.sub('workout:done',   () => this.end());
@@ -101,6 +100,12 @@ class Handover {
     isErg() { return equals(this.mode, ControlMode.erg); }
     // FE-C and Wahoo's protocol ride the mass they are told; FTMS its own, known once learned
     tellsMass() { return !equals(this.protocol, 'ftms'); }
+    forgetMass() {
+        this.massFit   = null;
+        this.mass      = null;
+        this.massAdded = 0;
+        this.dispatchMass();
+    }
     massKnown() { return this.tellsMass() || exists(this.mass); }
     // the road this trainer rides: the one it is sent, with the mass it rides
     trainerRoad() { return this.tellsMass() || !exists(this.mass) ? sentRoad : {...sentRoad, mass: this.mass}; }
@@ -158,10 +163,7 @@ class Handover {
         const known  = exists(this.mass);
         this.mass    = solveMass(this.massFit);
         this.massAdded += 1;
-        if(this.massAdded % 10 === 0 || (exists(this.mass) && !known)) {
-            backupMassFit(this.trainerId, this.massFit);
-            this.dispatchMass();
-        }
+        if(this.massAdded % 10 === 0 || (exists(this.mass) && !known)) this.dispatchMass();
     }
     // a new step: a free one rides in slope, a power step takes ERG back
     onStep(step, next, seconds = step?.duration, restoredSlope) {
@@ -192,8 +194,7 @@ class Handover {
             const switchAt = this.massKnown() ? leadIn.steady : leadIn.unknown.switch;
             if(seconds <= switchAt) this.switchToSlope(this.power, seconds, undefined, switchAt);
         } else {
-            this.samples.push({power: this.power, cadence: this.cadence,
-                               speed: this.wheelSpeed(this.cadence)?.speed});
+            this.samples.push({power: this.power, cadence: this.cadence, speed: this.sampleSpeed()});
             this.check(seconds);
         }
         this.cue(phase, seconds);
@@ -234,6 +235,12 @@ class Handover {
         const grade = gearSlope({power: this.expected, weight: this.weight, development: metres,
                                  cadence: this.ergCadence > 0 ? this.ergCadence : cadence, trainer});
         return exists(grade) ? clampSlope(grade) : null;
+    }
+    // the wheel speed of this second on the slope: the switch's own source, the trainer's speed
+    // when the switch used it
+    sampleSpeed() {
+        if(this.fromSpeed) return this.speed > 1 ? this.speed : undefined;
+        return this.wheelSpeed(this.cadence)?.speed;
     }
     // [{speed}] -> m/s | null, the mean wheel speed of the seconds, when every one has it
     samplesSpeed(samples) {
@@ -286,6 +293,7 @@ class Handover {
         this.samples    = [];
         this.corrected  = false;
         this.fromSpeed  = false;
+        this.correction = null;
         const trainer = this.trainerRoad();
         let matched = grade;
         let source  = exists(grade) ? 'given' : 'flat';
@@ -306,12 +314,18 @@ class Handover {
                 }
             }
         }
-        // no gear yet: the trainer's own speed, corrected from power and cadence;
+        // no gear yet: the trainer's own speed, corrected from power and cadence, or while the
+        // trainer's mass is not known yet, from the mass the power on the slope shows;
         // no speed or power either: a flat road, the rider shifts
         if(!exists(matched)) {
             matched = matchedSlope({power, speed: this.speed, weight: this.weight, trainer});
             this.fromSpeed = exists(matched);
-            if(this.fromSpeed) { speed = this.speed; source = 'trainer-speed'; }
+            if(this.fromSpeed) {
+                speed = this.speed;
+                source = 'trainer-speed';
+                this.correction = this.massKnown() ? null : 'mass';
+                this.ergSpeed   = this.speed;
+            }
         }
         this.slope = matched ?? 0;
         xf.dispatch('handover:switch', {slope: this.slope, source, speed, power,
@@ -325,7 +339,6 @@ class Handover {
         xf.dispatch('handover:mode', null);
     }
     end() {
-        backupMassFit(this.trainerId, this.massFit);
         this.step = undefined;
         this.next = undefined;
         this.cadences = [];
