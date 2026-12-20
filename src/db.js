@@ -121,6 +121,8 @@ let db = {
     sheet: '',           // '' | sensors | finish | pin | pin-change
     rideKind: 'workout', // workout | free
     autoFinish: true,    // pause and show the finish prompt when the workout ends (app.js)
+    calibrate: false,    // a calibration block before the workout (models/handover.js), app.js
+    trainerProtocol: undefined, // 'ftms', 'fec' or 'wcps': only FTMS cannot be told the rider's weight
     notice: '',
     unsavedElapsed: null,  // moving time of a stopped ride whose save failed (app.js), for the retry
     sessionRider: '',
@@ -277,6 +279,8 @@ xf.reg('handover:cue', (cue, db) => {
     db.handover = cue;
 });
 xf.reg('ui:auto-finish-set', (value, db) => { db.autoFinish = Boolean(value); });
+xf.reg('ui:calibrate-set', (value, db) => { db.calibrate = Boolean(value); });
+xf.reg('ble:controllable:protocol', (protocol, db) => { db.trainerProtocol = protocol; });
 
 xf.reg('workout:done', (_, db) => {
     db.powerTargetRange = {low: 0, high: 0};

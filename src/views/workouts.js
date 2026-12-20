@@ -4,6 +4,7 @@ import { UIView, icon, html, duration } from './ui.js';
 import { models } from '../models/models.js';
 import { workoutDuration, profileBlocks, intervalTarget, ftpWatts, intervalRows, intervalColumns } from '../models/profile.js';
 import { completion, todaysPlan } from '../models/plan.js';
+import { trainerLogEnabled } from '../trainer-log.js';
 
 //
 // Workout views, all built from the same two templates:
@@ -138,8 +139,12 @@ class PlannedList extends UIView {
 customElements.define('planned-list', PlannedList);
 
 
+// workouts for testing the app with the trainer log (src/trainer-log.js), not for training
+const developmentCategory = 'Development';
+
 //
-// <library-list>  built-in and uploaded workouts, with search and category
+// <library-list>  built-in and uploaded workouts, with search and category; the Development
+// ones only while the trainer log is on
 //
 class LibraryList extends UIView {
     props() { return ['workouts', 'ftp']; }
@@ -162,14 +167,18 @@ class LibraryList extends UIView {
             this.renderItems();
         }, this.signal);
     }
+    workouts() {
+        const development = trainerLogEnabled();
+        return (this.data.workouts ?? []).filter(w => development || !equals(w.meta?.category, developmentCategory));
+    }
     render() {
-        const categories = [...new Set((this.data.workouts ?? []).map(w => w.meta?.category).filter(Boolean))].sort();
+        const categories = [...new Set(this.workouts().map(w => w.meta?.category).filter(Boolean))].sort();
         this.$category.innerHTML = `<option value="">All</option>` +
             categories.map(c => `<option ${equals(c, this.category) ? 'selected' : ''}>${html(c)}</option>`).join('');
         this.renderItems();
     }
     renderItems() {
-        const items = (this.data.workouts ?? []).filter(w => {
+        const items = this.workouts().filter(w => {
             const name = (w.meta?.name ?? '').toLowerCase();
             return (!this.query || name.includes(this.query) ||
                     (w.meta?.description ?? '').toLowerCase().includes(this.query)) &&

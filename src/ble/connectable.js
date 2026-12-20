@@ -1,4 +1,5 @@
-import { equals, exists, first, expect, compose2, time, print, } from '../functions.js';
+import { equals, exists, first, expect, compose2, time, print, xf, } from '../functions.js';
+import { trainerLogEnabled } from '../trainer-log.js';
 import { Characteristic } from './characteristic.js';
 import { Service, serviceToString, gattListToObject, } from './service.js';
 import FTMS from './ftms/ftms.js';
@@ -201,6 +202,7 @@ function Connectable(args = {}) {
     let _ready = false;
     let _autoReconnect = true;
     let _deviceType = Device.generic;
+    let _trainerProtocol = undefined;
 
     // after a dropout: keep looking for the device until it is back or the
     // rider connects by hand. A sensor that sleeps while the wheel stands still
@@ -234,6 +236,11 @@ function Connectable(args = {}) {
 
     function getDeviceType() {
         return _deviceType;
+    }
+
+    // the service the trainer is controlled with: 'ftms', 'fec', 'wcps', else undefined
+    function getTrainerProtocol() {
+        return _trainerProtocol;
     }
 
     function getSignature() {
@@ -547,6 +554,22 @@ function Connectable(args = {}) {
             typeof navigator.bluetooth?.getDevices === 'function';
     }
 
+    // Trainer log (trainer-log.js): the trainer's Cycling Power measurements, for their
+    // wheel revolutions. Notifications only, never its control point, and only with the log on.
+    async function setupWheelLog(hasPower) {
+        if(!hasPower || !trainerLogEnabled()) return;
+        try {
+            services['wheelLog'] = CPS({
+                service: getService(uuids.cyclingPower),
+                onData: (data) => xf.dispatch('ble:controllable:cps', data),
+            });
+            await services.wheelLog.setup();
+            print.log('ble: trainerlog: reading the trainer power service');
+        } catch(e) {
+            print.warn(`ble: trainerlog: no power service measurements: ${e}`);
+        }
+    }
+
     // check what services got collected from the device
     // execute a fallthrough logic to determine:
     // - deviceType
@@ -636,24 +659,29 @@ function Connectable(args = {}) {
             print.log(`ble: connectable: setup: ${getDeviceType()}`);
 
             if(hasFTMS) {
+                _trainerProtocol = 'ftms';
                 services['trainer'] = FTMS({
                     service: getService(uuids.fitnessMachine),
                     onData: onData,
                 });
                 let res = await services.trainer.setup();
+                await setupWheelLog(hasPower);
                 return res;
             }
 
             if(hasFEC) {
+                _trainerProtocol = 'fec';
                 services['trainer'] = FEC({
                     service: getService(uuids.fec),
                     onData: onData,
                 });
                 let res = await services.trainer.setup();
+                await setupWheelLog(hasPower);
                 return res;
             }
 
             if(hasWCPS) {
+                _trainerProtocol = 'wcps';
                 services['trainer'] = WCPS({
                     service: getService(uuids.cyclingPower),
                     onData: onData,
@@ -781,6 +809,7 @@ function Connectable(args = {}) {
         getName,
         getId,
         getDeviceType,
+        getTrainerProtocol,
         getSignature,
         getStatus,
         isConnected,
