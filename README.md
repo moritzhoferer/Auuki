@@ -4,7 +4,7 @@ A personal fork of **[Auuki](https://github.com/dvmarinoff/Auuki)** by Dimitar M
 ([@dvmarinoff](https://github.com/dvmarinoff)), the browser app for structured indoor
 cycling workouts on a smart trainer.
 
-This fork is designed first for riding with another app open alongside it. In a
+This fork is designed first for riding with another tab open alongside it. In a
 side-by-side split, the ride view must work in a narrow pane. In a stacked split,
 it must work in a shallow pane. In both, riders should be able to read their power
 and target, see the interval countdown, and reach the workout controls without
@@ -60,7 +60,7 @@ The screenshots show a demo rider with simulated sensor data.
 
 ## Run it on your laptop
 
-The easiest way in: run Auuki on the laptop next to your bike and open it in Chrome or
+The easiest way in: run Auuki on the laptop you use for indoor training and open it in Chrome or
 Edge at http://localhost:8080. Browsers treat `localhost` as a secure context, so Web
 Bluetooth works without certificates. The laptop's Bluetooth connects the trainer and
 sensors.
@@ -108,7 +108,7 @@ Auuki needs Web Bluetooth, so it runs only in Chromium-based browsers:
 
 | Chrome | Edge | Opera | Chrome Android | Samsung Internet | Brave | Firefox | Safari | Safari iOS | Chrome iOS |
 |--------|------|-------|----------------|------------------|-------|---------|--------|------------|------------|
-| yes    | yes  | yes   | yes            | yes              | yes\*  | no      | no     | no         | no         |
+| yes    | yes  | yes   | yes            | yes              | yes\* | no      | no     | no         | no         |
 
 \* only after turning on a setting, see below.
 
